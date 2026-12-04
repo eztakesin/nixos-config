@@ -83,6 +83,11 @@
     w3m
     protonmail-bridge
     claude-code
+    codex
+    antigravity-cli
+    antigravity-ide
+    copilot-node-server
+    copilot-language-server
   ];
 
   gui = with pkgs; [
