@@ -25,6 +25,7 @@
     ./messaging.nix # Signal + Element as confined Flatpaks (nix-flatpak)
     ./tor.nix # app-level Tor + Tor Browser
     ./wallet-browser.nix # opt-in (my.features.walletBrowser): Chrome (dev channel) for a browser wallet only
+    ./interview-browser.nix # my.features.interviewBrowser (on unless false): Chrome with camera, mic, screen sharing
     # supply-chain settings (signatures, trusted users, substituters) live in nix-settings.nix
   ];
 }

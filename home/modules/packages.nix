@@ -88,6 +88,10 @@
     antigravity-ide
     copilot-node-server
     copilot-language-server
+    # AI coding agent built for the terminal
+    opencode
+    # Cursor's agent on the command line (cursor-agent); the Cursor editor itself is programs.cursor (vscode.nix)
+    cursor-cli
   ];
 
   gui = with pkgs; [
@@ -102,6 +106,8 @@
     easylpac
     proton-vpn
     discord
+    # AI coding agent desktop client
+    opencode-desktop
     # Monitor your system resources and processes
     resources
     # Monitor your CPU, Memory, Disk, Network and GPU usage

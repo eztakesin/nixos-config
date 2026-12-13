@@ -46,6 +46,7 @@ in
       "/var/lib/nixos" # uid/gid maps — without this, users get renumbered on every boot
       "/var/lib/sbctl" # Secure Boot signing keys (lanzaboote pkiBundle)
       "/var/lib/bluetooth" # pairings: headphones, keyboard, mouse
+      "/var/lib/alsa" # sound card mixer state (alsactl store/restore, desktop-kde.nix)
       "/var/lib/iwd" # Wi-Fi network profiles
       "/etc/NetworkManager/system-connections"
       # /var/lib/flatpak is NOT here: /persist is mounted noexec (hardening), which every bind mount below

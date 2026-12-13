@@ -36,6 +36,8 @@ in
   };
 
   environment.systemPackages = [
+    # amixer/alsamixer/alsactl, to look at the codec's own switches (`alsamixer`, F6 picks the card, F5 shows all).
+    pkgs.alsa-utils
     # The desktop's look (home/modules/plasma.nix): the Itchy global theme, the Zafiro icons and the cursor.
     mypkgs.itchy-kde-theme
     pkgs.zafiro-icons
@@ -75,6 +77,14 @@ in
   ];
 
   # Audio
+  # The A315-24P's speakers sit on the HDA codec and its digital microphone on the ACP; alsa-ucm-conf joins the two
+  # into one card (ucm2/HDA/HDA.conf, the "Play HiFi quality Music" profile). That UCM leaves part of the codec setup
+  # to its BootSequence (ucm2/HDA/init.conf: Master Playback Switch on, Auto-Mute Mode off), which only alsactl runs
+  # at boot — and without ALSA persistence nothing runs alsactl here, so the hardware Master stayed muted while
+  # Plasma showed the speaker at 40 %. With persistence, udev runs `alsactl restore` for every card; with no saved
+  # state yet it falls back to `alsactl init`, which unmutes Master and the speaker. The state is saved at shutdown
+  # and kept in /persist (impermanence.nix).
+  hardware.alsa.enablePersistence = true;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
@@ -97,6 +107,17 @@ in
             "aptx_hd"
           ];
         };
+      };
+      # Fallback if the speakers stay silent (my.audio.ucm = false): no UCM, so the codec gets PipeWire's classic
+      # "Analog Stereo" profiles, whose mixer paths drive Master/Speaker/Auto-Mute themselves. The digital microphone
+      # then shows up as a card of its own (the ACP) instead of inside the speakers' card.
+      extraConfig."50-no-ucm" = lib.mkIf (!(my.audio.ucm or true)) {
+        "monitor.alsa.rules" = [
+          {
+            matches = [ { "device.name" = "~alsa_card.*"; } ];
+            actions.update-props."api.alsa.use-ucm" = false;
+          }
+        ];
       };
     };
   };
