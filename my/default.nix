@@ -69,9 +69,6 @@ let
     # Opt-in features (https://nixos.ssf.network/reference/packages/): zoom, java, julia, foundry, azure, android, killSwitch,
     # walletBrowser. On unless set to false: interviewBrowser (modules/nixos/interview-browser.nix).
     features = {};
-    # Sound (modules/nixos/desktop-kde.nix). ucm = false: if the speakers stay silent with alsa-ucm-conf's joined
-    # HDA + digital-microphone card, use PipeWire's classic analog profiles instead.
-    audio.ucm = true;
     # The extensions of the wallet's Chrome (features.walletBrowser, modules/nixos/wallet-browser.nix), by Chrome Web
     # Store id: only these are installed, and no other extension can be added.
     walletBrowser.extensions = ["acmacodkjbdgmoleebolmdjonilkdbch" "bfnaelmomeimhlpmgjnjophhpkkoljpa"]; # Rabby Wallet (rabby.io) / Phantom Wallet

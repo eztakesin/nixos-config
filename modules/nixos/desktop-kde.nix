@@ -1,8 +1,13 @@
 # Desktop: KDE Plasma 6 on Wayland with SDDM. Wayland gives per-app input/screen
 # isolation that X11 lacks; portals (xdg-desktop-portal-kde) provide the consent prompts used by Flatpak
 # apps (hardening/sandbox.nix). Audio via PipeWire with Bluetooth codecs for the headphones.
-{ pkgs, lib, my, mypkgs, ... }:
-let
+{
+  pkgs,
+  lib,
+  my,
+  mypkgs,
+  ...
+}: let
   flavor = my.look.flavor or "latte";
   accent = my.look.accent or "blue";
   wallpaper = "${pkgs.nixos-artwork.wallpapers."catppuccin-${flavor}"}/share/wallpapers/catppuccin-${flavor}/contents/images/nixos-wallpaper-catppuccin-${flavor}.png";
@@ -12,8 +17,7 @@ let
     cursorFill = d.cursor.fill;
     cursorOutline = d.cursor.outline;
   };
-in
-{
+in {
   services.desktopManager.plasma6.enable = true;
   services.displayManager = {
     sddm = {
@@ -36,32 +40,32 @@ in
   };
 
   environment.systemPackages = [
-    # amixer/alsamixer/alsactl, to look at the codec's own switches (`alsamixer`, F6 picks the card, F5 shows all).
-    pkgs.alsa-utils
     # The desktop's look (home/modules/plasma.nix): the Itchy global theme, the Zafiro icons and the cursor.
     mypkgs.itchy-kde-theme
     pkgs.zafiro-icons
     cursor
     ((pkgs.catppuccin-sddm.override {
-      inherit flavor accent;
-      font = "Noto Sans";
-      fontSize = "11";
-      background = wallpaper; # the same NixOS Catppuccin wallpaper as the desktop (home/modules/plasma.nix)
-      loginBackground = true;
-    }).overrideAttrs (old: {
-      # Two patches to the generated QML, after a VM test in which a typed name went into the password field
-      # (the theme focuses the password, which suits a remembered name): the focus starts in the name field
-      # while no name is remembered (RememberLastUser is off), and Return in the name field moves on to the
-      # password, as on the macOS login window (the theme handles Return only in the password field).
-      postInstall = (old.postInstall or "") + ''
-        c=$out/share/sddm/themes/catppuccin-${flavor}-${accent}/Components
-        substituteInPlace $c/PasswordField.qml --replace-fail 'focus: true' 'focus: userModel.lastUser != ""'
-        substituteInPlace $c/UserField.qml --replace-fail 'selectByMouse: true' 'selectByMouse: true
-          focus: userModel.lastUser == ""'
-        substituteInPlace $c/LoginPanel.qml --replace-fail 'id: userField' 'id: userField
-              onAccepted: passwordField.forceActiveFocus()'
-      '';
-    }))
+        inherit flavor accent;
+        font = "Noto Sans";
+        fontSize = "11";
+        background = wallpaper; # the same NixOS Catppuccin wallpaper as the desktop (home/modules/plasma.nix)
+        loginBackground = true;
+      }).overrideAttrs (old: {
+        # Two patches to the generated QML, after a VM test in which a typed name went into the password field
+        # (the theme focuses the password, which suits a remembered name): the focus starts in the name field
+        # while no name is remembered (RememberLastUser is off), and Return in the name field moves on to the
+        # password, as on the macOS login window (the theme handles Return only in the password field).
+        postInstall =
+          (old.postInstall or "")
+          + ''
+            c=$out/share/sddm/themes/catppuccin-${flavor}-${accent}/Components
+            substituteInPlace $c/PasswordField.qml --replace-fail 'focus: true' 'focus: userModel.lastUser != ""'
+            substituteInPlace $c/UserField.qml --replace-fail 'selectByMouse: true' 'selectByMouse: true
+              focus: userModel.lastUser == ""'
+            substituteInPlace $c/LoginPanel.qml --replace-fail 'id: userField' 'id: userField
+                  onAccepted: passwordField.forceActiveFocus()'
+          '';
+      }))
   ];
 
   # Chromium/Electron apps on native Wayland.
@@ -77,14 +81,6 @@ in
   ];
 
   # Audio
-  # The A315-24P's speakers sit on the HDA codec and its digital microphone on the ACP; alsa-ucm-conf joins the two
-  # into one card (ucm2/HDA/HDA.conf, the "Play HiFi quality Music" profile). That UCM leaves part of the codec setup
-  # to its BootSequence (ucm2/HDA/init.conf: Master Playback Switch on, Auto-Mute Mode off), which only alsactl runs
-  # at boot — and without ALSA persistence nothing runs alsactl here, so the hardware Master stayed muted while
-  # Plasma showed the speaker at 40 %. With persistence, udev runs `alsactl restore` for every card; with no saved
-  # state yet it falls back to `alsactl init`, which unmutes Master and the speaker. The state is saved at shutdown
-  # and kept in /persist (impermanence.nix).
-  hardware.alsa.enablePersistence = true;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
@@ -107,17 +103,6 @@ in
             "aptx_hd"
           ];
         };
-      };
-      # Fallback if the speakers stay silent (my.audio.ucm = false): no UCM, so the codec gets PipeWire's classic
-      # "Analog Stereo" profiles, whose mixer paths drive Master/Speaker/Auto-Mute themselves. The digital microphone
-      # then shows up as a card of its own (the ACP) instead of inside the speakers' card.
-      extraConfig."50-no-ucm" = lib.mkIf (!(my.audio.ucm or true)) {
-        "monitor.alsa.rules" = [
-          {
-            matches = [ { "device.name" = "~alsa_card.*"; } ];
-            actions.update-props."api.alsa.use-ucm" = false;
-          }
-        ];
       };
     };
   };

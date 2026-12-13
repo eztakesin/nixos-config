@@ -92,6 +92,7 @@
     opencode
     # Cursor's agent on the command line (cursor-agent); the Cursor editor itself is programs.cursor (vscode.nix)
     cursor-cli
+    code-cursor
   ];
 
   gui = with pkgs; [

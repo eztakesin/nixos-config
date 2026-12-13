@@ -5,19 +5,17 @@
 # is blocked by an assertion under systemd stage-1).
 # Limits are documented at https://nixos.ssf.network/reference/architecture/ (§5) — this is a hygiene layer on top of FDE, not a
 # confidentiality mechanism by itself.
-{ utils, ... }:
-let
+{utils, ...}: let
   rootDev = "/dev/vg/root";
   rootDevUnit = "${utils.escapeSystemdPath rootDev}.device"; # → dev-vg-root.device
-in
-{
+in {
   boot.initrd.systemd.services.rollback-root = {
     description = "Roll back btrfs @ to the blank snapshot";
     unitConfig.DefaultDependencies = false;
     serviceConfig.Type = "oneshot";
-    requiredBy = [ "initrd.target" ]; # fail closed: if the rollback fails, do not boot an un-reset root
-    before = [ "sysroot.mount" ];
-    requires = [ rootDevUnit ];
+    requiredBy = ["initrd.target"]; # fail closed: if the rollback fails, do not boot an un-reset root
+    before = ["sysroot.mount"];
+    requires = [rootDevUnit];
     after = [
       rootDevUnit
       "local-fs-pre.target" # let any resume check finish before altering data
@@ -46,7 +44,6 @@ in
       "/var/lib/nixos" # uid/gid maps — without this, users get renumbered on every boot
       "/var/lib/sbctl" # Secure Boot signing keys (lanzaboote pkiBundle)
       "/var/lib/bluetooth" # pairings: headphones, keyboard, mouse
-      "/var/lib/alsa" # sound card mixer state (alsactl store/restore, desktop-kde.nix)
       "/var/lib/iwd" # Wi-Fi network profiles
       "/etc/NetworkManager/system-connections"
       # /var/lib/flatpak is NOT here: /persist is mounted noexec (hardening), which every bind mount below
@@ -56,7 +53,7 @@ in
         mode = "0700";
       } # DynamicUser service state (e.g. mihomo); mode works around impermanence #254/#93
     ];
-    files = [ "/etc/machine-id" ];
+    files = ["/etc/machine-id"];
   };
 
   # Journal in RAM only (/run/log/journal): nothing is logged to disk, and the log of a session is gone at
