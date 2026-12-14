@@ -27,13 +27,16 @@ lib.mkIf enabled {
         "!xdg-music"
         "!xdg-videos"
       ];
-      # The GPU only: no USB, HID or camera devices (no hardware wallet is used), and no smart cards, which would
-      # include the YubiKey.
-      devices = [
-        "!all"
-        "dri"
+      # `devices = [ "all" ]` is required by Flatpak for `/dev/hidraw*` so Chrome's
+      # built-in FIDO2/WebAuthn stack can talk to a YubiKey (Flatpak has no narrower
+      # `--device=hidraw` option; `--device=input` and `--usb` do not expose hidraw).
+      # Camera, microphone, Bluetooth, and smart-card (`pcsc`, OpenPGP/PIV) remain
+      # blocked via `sockets`, D-Bus policy, and Chrome managed policies below.
+      devices = [ "all" ];
+      sockets = [
+        "!pcsc"
+        "!pulseaudio"
       ];
-      sockets = [ "!pcsc" ];
     };
     # No Bluetooth (Web Bluetooth). KWallet for Chrome's own key, which encrypts its cookies and saved passwords: Chrome
     # picks KWallet under Plasma, and the manifest only allows the Secret Service name. Rabby encrypts its keys with its
@@ -53,6 +56,11 @@ lib.mkIf enabled {
       BrowserSignin = 0;
       SyncDisabled = true;
       MetricsReportingEnabled = false;
+      # Keep camera, mic, and screen capture disabled at the browser policy layer
+      # because `devices = [ "all" ]` above is needed only for FIDO2 `/dev/hidraw*`.
+      VideoCaptureAllowed = false;
+      AudioCaptureAllowed = false;
+      ScreenCaptureAllowed = false;
     };
   };
 }
