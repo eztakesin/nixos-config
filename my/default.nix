@@ -58,6 +58,10 @@ let
       url = "";
       publicKey = "";
     };
+    # Personal sops age recipients (PUBLIC keys only) for ~/secrets/.sops.yaml (home/modules/sops.nix).
+    # Keep separate from the repo root `.sops.yaml` so personal secrets are NEVER encrypted to the
+    # unattended host key (`/persist/var/lib/sops-nix/key.txt`). Set in my/private.nix.
+    sops.personalRecipients = [];
     # Catppuccin flavour and accent for the login screen and the fcitx5 candidate window
     # (modules/nixos/desktop-kde.nix, modules/nixos/locale-fonts.nix); the desktop itself uses the Itchy theme
     # (home/modules/plasma.nix).

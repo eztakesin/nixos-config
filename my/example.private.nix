@@ -55,6 +55,14 @@
   #   publicKey = "cache.example.org-1:<public key>";
   # };
 
+  # Personal sops age recipients (PUBLIC keys only) for ~/secrets/.sops.yaml (home/modules/sops.nix).
+  # Include ONLY your YubiKey PIV age key (with --touch-policy always) and offline paper backup key;
+  # NEVER add the unattended host key (`cobalt`) here.
+  # sops.personalRecipients = [
+  #   "age1yubikey1..."
+  #   "age1..."
+  # ];
+
   # KDE Plasma, for your account: set only what you change. Every key and its default is in my/default.nix.
   desktop = {
     # Plasma's own Breeze instead of the Itchy theme:

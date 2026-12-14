@@ -9,6 +9,7 @@
     ./modules/konsole.nix
     ./modules/git.nix
     ./modules/gpg.nix
+    ./modules/sops.nix
     ./modules/ssh.nix
     ./modules/neovim.nix
     ./modules/firefox.nix
@@ -21,8 +22,7 @@
     ./modules/packages.nix
   ];
 
-  # sops with the YubiKey PIV age identity for the operator's own files (not system secrets).
-  home.sessionVariables.SOPS_AGE_KEY_FILE = "$HOME/.config/sops/age/keys.txt";
+  # SOPS_AGE_KEY_FILE and personal YubiKey sops helpers live in ./modules/sops.nix.
 
   home.username = my.user.username;
   home.homeDirectory = "/home/${my.user.username}";
