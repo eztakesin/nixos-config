@@ -3,12 +3,54 @@
 # (its licence restricts it to Microsoft's own VS Code build; pyright is installed instead) and the
 # macOS-only binary-plist extension. See https://nixos.ssf.network/reference/packages/ to switch back to `pkgs.vscode`.
 { pkgs, ... }:
+let
+  # Common security baseline enforced on every activation for BOTH VSCodium and Cursor.
+  # Verified present in both upstream VS Code/VSCodium and Cursor.app; paired with
+  # `mutableUserSettings = true` so interactive UI tweaks stay writable while these
+  # workspace-trust and auto-task guardrails are re-asserted on every rebuild.
+  #
+  # Primary boundary for untrusted/interview repos remains Workspace Trust (never
+  # click "Trust") plus running untrusted code in a disposable VM/container or the
+  # non-wheel secondary account.
+  commonIdeSecuritySettings = {
+    "security.workspace.trust.enabled" = true;
+    "security.workspace.trust.startupPrompt" = "always";
+    "security.workspace.trust.untrustedFiles" = "prompt";
+    "security.workspace.trust.banner" = "always";
+    "security.workspace.trust.emptyWindow" = false;
+
+    "task.allowAutomaticTasks" = "off";
+    "npm.autoDetect" = "off";
+    "npm.fetchOnlinePackageInfo" = false;
+    "telemetry.telemetryLevel" = "off";
+  };
+
+  # Extra security keys supported by VSCodium (and installed cmake-tools / optional
+  # makefile-tools extensions), omitted from Cursor where binary grep returned 0 hits.
+  vscodiumSecuritySettings =
+    commonIdeSecuritySettings
+    // {
+      "terminal.integrated.allowInUntrustedWorkspace" = false;
+      "makefile.configureOnOpen" = false;
+      "cmake.configureOnOpen" = false;
+
+      "chat.tools.global.autoApprove" = false;
+      "chat.tools.terminal.enableAutoApprove" = false;
+      "chat.tools.terminal.autoApproveWorkspaceNpmScripts" = false;
+      "chat.tools.terminal.blockDetectedFileWrites" = "outsideWorkspace";
+    };
+
+  cursorSecuritySettings = commonIdeSecuritySettings;
+in
 {
   # home-manager ≥ 26.05 gives each fork its own module (programs.vscodium, programs.cursor, …) so the
-  # settings land in the fork's own paths (~/.config/VSCodium) instead of Visual Studio Code's.
+  # settings land in the fork's own paths (~/.config/VSCodium, ~/.config/Cursor) instead of Visual Studio Code's.
   programs.vscodium = {
     enable = true;
-    profiles.default.extensions =
+    profiles.default = {
+      mutableUserSettings = true;
+      userSettings = vscodiumSecuritySettings;
+      extensions =
       with pkgs.vscode-extensions;
       [
         rust-lang.rust-analyzer
@@ -71,5 +113,16 @@
         { name = "markdown-all-in-one"; publisher = "yzhang"; version = "3.6.3"; sha256 = "sha256-xJhbFQSX1DDDp8iE/R8ep+1t5IRusBkvjHcNmvjrboM="; }
         { name = "json"; publisher = "zainchen"; version = "2.0.2"; sha256 = "sha256-nC3Q8KuCtn/jg1j/NaAxWGvnKe/ykrPm2PUjfsJz8aI="; }
       ];
+    };
+  };
+
+  # Cursor IDE via Home-Manager (previously raw `code-cursor` in packages.nix),
+  # inheriting the verified workspace-trust and auto-task guardrails supported by Cursor.
+  programs.cursor = {
+    enable = true;
+    profiles.default = {
+      mutableUserSettings = true;
+      userSettings = cursorSecuritySettings;
+    };
   };
 }

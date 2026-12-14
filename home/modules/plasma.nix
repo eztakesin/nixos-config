@@ -268,6 +268,15 @@ in
       UseRecent = false;
       MaxEntries = 0;
     };
+    # Do not persist clipboard history to disk (~/.local/share/klipper/history2.lst)
+    # and keep Klipper at a single ephemeral slot so copied passwords/tokens do not
+    # accumulate in plaintext across sessions or reboots.
+    configFile.klipperrc.General = {
+      KeepClipboardContents = false;
+      MaxClipItems = 1;
+      IgnoreSelection = true;
+      SyncClipboards = false;
+    };
     configFile."gtk-3.0/settings.ini".Settings.gtk-recent-files-enabled = false;
     configFile."gtk-4.0/settings.ini".Settings.gtk-recent-files-enabled = false;
 
