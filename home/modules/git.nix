@@ -42,6 +42,21 @@ in
       commit.gpgSign = signing;
       tag.gpgSign = signing;
 
+      # Security hardening against malicious external / interview repos:
+      # - transfer/fetch/receive.fsckObjects verify object integrity and reject
+      #   malformed or exploitative Git objects during transfer. Caveat: a few
+      #   legacy third-party repos with malformed commits may fail `git clone`;
+      #   if a known-safe repo trips fsck, override per-command via
+      #   `git -c fetch.fsckObjects=false clone ...` or targeted `fsck.<msg>=ignore`.
+      # - protocol.file.allow = "user" blocks silent `file://` submodule exfiltration.
+      # - core.fsmonitor = false keeps global fsmonitor off (still inspect `.git/config`
+      #   on untrusted repos because per-repo config overrides global settings).
+      core.fsmonitor = false;
+      transfer.fsckObjects = true;
+      fetch.fsckObjects = true;
+      receive.fsckObjects = true;
+      protocol.file.allow = "user";
+
       pull.ff = "only";
       rebase.autoSquash = true;
       rebase.abbreviateCommands = true;

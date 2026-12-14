@@ -13,13 +13,14 @@
       "*" = {
         ForwardAgent = false;
         AddKeysToAgent = "no";
+        IdentitiesOnly = true;
         Compression = false;
         ServerAliveInterval = 0;
         ServerAliveCountMax = 3;
         HashKnownHosts = true; # changed from false: known_hosts no longer lists where you have been
         UserKnownHostsFile = "~/.ssh/known_hosts";
         ControlMaster = "no";
-        ControlPath = "~/.ssh/master-%r@%n:%p";
+        ControlPath = "~/.ssh/cm-%C";
         ControlPersist = "no";
       };
 

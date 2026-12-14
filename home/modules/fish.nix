@@ -1,7 +1,8 @@
 # fish — ported from the operator's macOS config: vi mode, colour scheme, Rust-tool aliases, greeting.
-# Dropped as macOS-only: Homebrew PATH juggling and the Apple-Keychain secret helpers (sops-nix replaces
-# them). zoxide / starship / gpg-agent are wired by their own Home-Manager modules (no manual `init|source`).
-{ ... }:
+# Dropped as macOS-only: Homebrew PATH juggling and Apple-Keychain lookups. Personal YubiKey-only sops
+# helpers (`secret-save`, `secret-show`, `secret-clip`, `mnemonic-show`) live in home/modules/sops.nix
+# (separate from boot-time sops-nix). zoxide / starship / gpg-agent are wired by their own modules.
+{ pkgs, ... }:
 {
   programs.fish = {
     enable = true;
@@ -77,6 +78,60 @@
           env NVIM_APPNAME="nvim-Lazyman" command nvim $argv
         '';
         wraps = "nvim";
+      };
+      repo-preflight = {
+        description = "static read-only security check before trusting or running an external repo";
+        body = ''
+          set -l dir $argv[1]
+          if test -z "$dir"
+              set dir "."
+          end
+          if not test -d "$dir"
+              echo "repo-preflight: '$dir' is not a directory" >&2
+              return 1
+          end
+          # Pin GNU findutils / grep / gawk explicitly so PATH ordering (e.g. uutils)
+          # never alters predicate behavior.
+          set -l FIND ${pkgs.findutils}/bin/find
+          set -l GREP ${pkgs.gnugrep}/bin/grep
+          set -l AWK ${pkgs.gawk}/bin/awk
+          echo "=== [1] .vscode / .cursor / .idea auto-exec configs ==="
+          $FIND "$dir" -maxdepth 4 \( -path '*/.vscode/*' -o -path '*/.cursor/*' -o -path '*/.idea/*' \) -type f -not -path '*/node_modules/*' -print 2>/dev/null
+          for cfg in ($FIND "$dir" -maxdepth 4 \( -path '*/.vscode/settings.json' -o -path '*/.vscode/tasks.json' -o -path '*/.cursor/settings.json' -o -path '*/.cursor/tasks.json' \) -type f -not -path '*/node_modules/*' 2>/dev/null)
+              echo "--- FULL CONTENT: $cfg ---"
+              cat "$cfg"
+              echo ""
+          end
+          echo "=== [2] .git/config, hooks, .gitmodules, .gitattributes, .husky ==="
+          if test -d "$dir/.git"
+              $GREP -n -i -E 'fsmonitor|hookspath|sshcommand|\[filter|\[alias|insteadof|helper' "$dir/.git/config" 2>/dev/null
+              $FIND "$dir/.git/hooks" -type f ! -name '*.sample' -print 2>/dev/null
+          end
+          $FIND "$dir" -maxdepth 4 \( -name '.gitmodules' -o -name '.gitattributes' -o -path '*/.husky/*' \) -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -print 2>/dev/null
+          echo "=== [3] package.json lifecycle hooks & .npmrc ==="
+          $FIND "$dir" -maxdepth 4 -name package.json -not -path '*/node_modules/*' -exec $GREP -Hn -E '"(preinstall|install|postinstall|prepare|prepublish|prepublishOnly)"' {} + 2>/dev/null
+          $FIND "$dir" -maxdepth 4 -name '.npmrc' -type f -not -path '*/node_modules/*' -print 2>/dev/null
+          echo "=== [4] build / toolchain / container / task-runner hooks ==="
+          $FIND "$dir" -maxdepth 4 \( \
+              -name 'build.rs' \
+              -o -path '*/.cargo/config.toml' \
+              -o -path '*/.cargo/config' \
+              -o -name '.envrc' \
+              -o -path '*/.devcontainer/*' \
+              -o -name '.devcontainer.json' \
+              -o -name 'Makefile' -o -name 'makefile' -o -name 'GNUmakefile' \
+              -o -name 'justfile' -o -name 'Justfile' -o -name '.justfile' \
+            \) -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/target/*' -print 2>/dev/null
+          $FIND "$dir" -maxdepth 4 -name 'Cargo.toml' -not -path '*/node_modules/*' -not -path '*/target/*' -exec $GREP -Hn -E 'proc-macro\s*=\s*true' {} + 2>/dev/null
+          $FIND "$dir" -maxdepth 4 -name 'foundry.toml' -not -path '*/node_modules/*' -exec $GREP -Hn -i -E '\bffi\b' {} + 2>/dev/null
+          $FIND "$dir" -maxdepth 4 -name 'flake.nix' -not -path '*/node_modules/*' -exec $GREP -Hn -E 'shellHook' {} + 2>/dev/null
+          echo "=== [5] suspicious long lines (>400 chars) in config/JS/TS ==="
+          $FIND "$dir" -maxdepth 4 -type f \( -name '*.config.*' -o -name '*.js' -o -name '*.cjs' -o -name '*.mjs' -o -name '*.ts' \) -not -path '*/node_modules/*' -not -path '*/.git/*' -not -name '*.min.js' -exec $AWK 'length($0) > 400 {print FILENAME ": line " FNR ": " length($0) " chars"}' {} + 2>/dev/null | head -40
+          echo "=== [6] dynamic eval / new Function / asset-require / child_process ==="
+          $GREP -rnE "new Function|global\[['\"](!|_V)['\"]\]|require\(['\"][^'\"]+\.(svg|png|jpe?g|ico|woff2?)['\"]\)|child_process" "$dir" --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.json' 2>/dev/null | $GREP -v node_modules | head -40
+          echo "================================================================"
+          echo "WARNING: Passing preflight does NOT guarantee safety; open interview/untrusted code ONLY inside a disposable VM."
+        '';
       };
     };
   };

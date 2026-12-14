@@ -44,15 +44,26 @@
     };
   };
 
+  # Security rule: NEVER add disk-based software SSH keys to ~/.gnupg/sshcontrol.
+  # Keep gpg-agent SSH support strictly for YubiKey OpenPGP card keys (with
+  # physical touch policy set to `on` or `fixed` via `ykman openpgp keys set-touch`).
   services.gpg-agent = {
     enable = true;
     enableSshSupport = true; # YubiKey authentication subkey as the SSH key
     enableFishIntegration = true;
     pinentry.package = pkgs.pinentry-qt;
-    defaultCacheTtl = 600;
-    maxCacheTtl = 1800;
-    defaultCacheTtlSsh = 600;
-    maxCacheTtlSsh = 1800;
+    # NOTE: These TTLs only govern gpg-agent's host-side cache; they do NOT
+    # control the YubiKey OpenPGP card's own on-card PIN verification state
+    # while the card stays powered. Keep `Require PIN for signature: Always`
+    # and per-key `Touch policy: On/Fixed` enabled on the YubiKey itself.
+    defaultCacheTtl = 60;
+    maxCacheTtl = 300;
+    defaultCacheTtlSsh = 60;
+    maxCacheTtlSsh = 300;
+    # Never allow pinentry-qt to cache passphrases in KWallet / Secret Service.
+    extraConfig = ''
+      no-allow-external-cache
+    '';
   };
 
   # fish ports of drduh's helpers
