@@ -43,12 +43,23 @@ let
   cursorSecuritySettings = commonIdeSecuritySettings;
 in
 {
-  # home-manager ≥ 26.05 gives each fork its own module (programs.vscodium, programs.cursor, …) so the
+  # home-manager >= 26.05 gives each fork its own module (programs.vscodium, programs.cursor, ...) so the
   # settings land in the fork's own paths (~/.config/VSCodium, ~/.config/Cursor) instead of Visual Studio Code's.
+  #
+  # Layer 2 hardening:
+  # - On NixOS, `/nix/store` already makes VSCodium/Cursor/Antigravity internal files
+  #   (including `@vscode/deviceid/dist/index.js`, CCCS TA25-0064) root-owned and read-only.
+  # - `mutableExtensionsDir = false` additionally turns `~/.vscode-oss/extensions` into a
+  #   read-only `/nix/store` symlink so neither auto-updaters nor same-user malware can
+  #   sideload extensions. (If an old mutable `~/.vscode-oss/extensions` exists on cobalt,
+  #   remove it once before switching so Home Manager can replace it with the symlink.)
   programs.vscodium = {
     enable = true;
+    mutableExtensionsDir = false;
     profiles.default = {
       mutableUserSettings = true;
+      enableUpdateCheck = false;
+      enableExtensionUpdateCheck = false;
       userSettings = vscodiumSecuritySettings;
       extensions =
       with pkgs.vscode-extensions;
@@ -69,7 +80,11 @@ in
         ms-vscode.hexeditor
         streetsidesoftware.code-spell-checker
         ms-vscode.anycode
-        wix.vscode-import-cost
+        # Removed `wix.vscode-import-cost` (Layer 1 surface reduction): evaluates
+        # imported JS packages inside the IDE extension host. Note that other
+        # installed extensions (rust-analyzer, Prettier, etc.) also run workspace
+        # code once a folder is trusted — Workspace Trust + VM isolation remain
+        # the primary security boundary.
         christian-kohler.path-intellisense
         alexdima.copy-relative-path
       ]
@@ -79,10 +94,17 @@ in
         { name = "markdown-checkbox"; publisher = "bierner"; version = "0.4.0"; sha256 = "sha256-AoPcdN/67WOzarnF+GIx/nans38Jan8Z5D0StBWIbkk="; }
         { name = "markdown-mermaid"; publisher = "bierner"; version = "1.32.0"; sha256 = "sha256-1LlRTkskBAlYV+fq3GVyOUGYXbILvKIByBu2uKwTUUc="; }
         { name = "file-browser"; publisher = "bodil"; version = "0.2.11"; sha256 = "sha256-yPVhhsAUZxnlhj58fXkk+yhxop2q7YJ6X4W9dXGKJfo="; }
-        { name = "vscode-tailwindcss"; publisher = "bradlc"; version = "0.15.0"; sha256 = "sha256-W31OlLnRK4YECKToeG6gfpnvjbVHt4BToSF01lGwvEM="; }
+        # Removed `bradlc.vscode-tailwindcss` (Layer 1 surface reduction):
+        # Evaluates workspace `tailwind.config.js` in trusted workspaces (CCCS
+        # TA25-0064 documented a whitespace-padded `tailwind.config.js` loader
+        # triggered when interacting with a repo, without naming this extension
+        # specifically). Note that rust-analyzer and Prettier also run workspace
+        # code once trusted; Workspace Trust + VM isolation remain primary.
         { name = "catppuccin-vsc"; publisher = "catppuccin"; version = "3.19.0"; sha256 = "sha256-6/NHZkg37b6RyZIP89FMltSii+7sC5UTfHYFgyYyl4A="; }
         { name = "gitignore"; publisher = "codezombiech"; version = "0.10.0"; sha256 = "sha256-WTKVHrhBeAocP+stskFsSFtd0aR3u1TTEMYtdxj1tlY="; }
-        { name = "vscode-eslint"; publisher = "dbaeumer"; version = "3.0.24"; sha256 = "sha256-ZQVzpSSLf3tpO4QtLjbCOje3L5/EqzT9A9IOssl6e54="; }
+        # Removed `dbaeumer.vscode-eslint` (Layer 1 surface reduction):
+        # Loads and executes workspace `.eslintrc*` / `eslint.config.*` and local
+        # `node_modules/eslint` in trusted workspaces.
         { name = "githistory"; publisher = "donjayamanne"; version = "0.6.20"; sha256 = "sha256-nEdYS9/cMS4dcbFje23a47QBZr9eDK3dvtkFWqA+OHU="; }
         { name = "protobuf-vsc"; publisher = "drblury"; version = "1.6.6"; sha256 = "sha256-uMyxdLptaLZBlLEugvYQgJTZCtysmnZix9faXsQfHGk="; }
         { name = "editorconfig"; publisher = "editorconfig"; version = "0.18.2"; sha256 = "sha256-y8A3D/IEvBbYSj7mgwU2/AQ1WFb6DolasGThoDz8uEo="; }

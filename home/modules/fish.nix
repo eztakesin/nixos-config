@@ -108,10 +108,14 @@
               $FIND "$dir/.git/hooks" -type f ! -name '*.sample' -print 2>/dev/null
           end
           $FIND "$dir" -maxdepth 4 \( -name '.gitmodules' -o -name '.gitattributes' -o -path '*/.husky/*' \) -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -print 2>/dev/null
-          echo "=== [3] package.json lifecycle hooks & .npmrc ==="
+          echo "=== [3] package.json lifecycle hooks & .npmrc (full content) ==="
           $FIND "$dir" -maxdepth 4 -name package.json -not -path '*/node_modules/*' -exec $GREP -Hn -E '"(preinstall|install|postinstall|prepare|prepublish|prepublishOnly)"' {} + 2>/dev/null
-          $FIND "$dir" -maxdepth 4 -name '.npmrc' -type f -not -path '*/node_modules/*' -print 2>/dev/null
-          echo "=== [4] build / toolchain / container / task-runner hooks ==="
+          for npmrc in ($FIND "$dir" -maxdepth 4 -name '.npmrc' -type f -not -path '*/node_modules/*' 2>/dev/null)
+              echo "--- FULL CONTENT: $npmrc ---"
+              cat "$npmrc"
+              echo ""
+          end
+          echo "=== [4] build / toolchain / container / task-runner / Python hooks ==="
           $FIND "$dir" -maxdepth 4 \( \
               -name 'build.rs' \
               -o -path '*/.cargo/config.toml' \
@@ -121,14 +125,19 @@
               -o -name '.devcontainer.json' \
               -o -name 'Makefile' -o -name 'makefile' -o -name 'GNUmakefile' \
               -o -name 'justfile' -o -name 'Justfile' -o -name '.justfile' \
+              -o -name 'setup.py' \
+              -o -name '*.pth' \
+              -o -name 'sitecustomize.py' \
+              -o -name 'usercustomize.py' \
             \) -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/target/*' -print 2>/dev/null
           $FIND "$dir" -maxdepth 4 -name 'Cargo.toml' -not -path '*/node_modules/*' -not -path '*/target/*' -exec $GREP -Hn -E 'proc-macro\s*=\s*true' {} + 2>/dev/null
           $FIND "$dir" -maxdepth 4 -name 'foundry.toml' -not -path '*/node_modules/*' -exec $GREP -Hn -i -E '\bffi\b' {} + 2>/dev/null
           $FIND "$dir" -maxdepth 4 -name 'flake.nix' -not -path '*/node_modules/*' -exec $GREP -Hn -E 'shellHook' {} + 2>/dev/null
-          echo "=== [5] suspicious long lines (>400 chars) in config/JS/TS ==="
+          echo "=== [5] long lines (>400 chars) & CCCS TA25-0064 whitespace-padded JS ==="
           $FIND "$dir" -maxdepth 4 -type f \( -name '*.config.*' -o -name '*.js' -o -name '*.cjs' -o -name '*.mjs' -o -name '*.ts' \) -not -path '*/node_modules/*' -not -path '*/.git/*' -not -name '*.min.js' -exec $AWK 'length($0) > 400 {print FILENAME ": line " FNR ": " length($0) " chars"}' {} + 2>/dev/null | head -40
-          echo "=== [6] dynamic eval / new Function / asset-require / child_process ==="
-          $GREP -rnE "new Function|global\[['\"](!|_V)['\"]\]|require\(['\"][^'\"]+\.(svg|png|jpe?g|ico|woff2?)['\"]\)|child_process" "$dir" --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.json' 2>/dev/null | $GREP -v node_modules | head -40
+          $GREP -rnE '[[:blank:]]{100,}(global\[|eval\(|new Function|require\(|Buffer\.from|fromCharCode|atob\()' "$dir" --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.json' 2>/dev/null | $GREP -v node_modules | head -40
+          echo "=== [6] eval / new Function / asset-require / CCCS & DPRK EtherHiding markers ==="
+          $GREP -rnE "new Function|global\[['\"](!|_V)['\"]\]|require\(['\"][^'\"]+\.(svg|png|jpe?g|ico|woff2?)['\"]\)|child_process|process\.env\.jsbot|recursiveHttpUpload|\bss_inz\b|\bss_eval\b|verify-human/5-74|BCGZ1\||AppleAccountSync|@vscode/deviceid" "$dir" --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.json' --include='*.py' 2>/dev/null | $GREP -v node_modules | head -40
           echo "================================================================"
           echo "WARNING: Passing preflight does NOT guarantee safety; open interview/untrusted code ONLY inside a disposable VM."
         '';
