@@ -149,7 +149,7 @@
     # A cross-platform iDevice management tool
     idescriptor
     # Python GTK application to view and clean metadata in files, using mat2
-    metadata-cleaner
+    # metadata-cleaner
     # Find info about an IP address
     iplookup-gtk
     # Multi-column Fediverse client application for desktop
@@ -320,14 +320,14 @@ in {
   systemd.user.services.verify-ide-integrity = {
     Unit = {
       Description = "Verify NixOS IDE/Electron immutability and audit writable AI/MCP/plugin directories";
-      After = [ "graphical-session.target" ];
+      After = ["graphical-session.target"];
     };
     Service = {
       Type = "oneshot";
       ExecStart = "${pkgs.bash}/bin/bash -c '${verifyIdeIntegrity}/bin/verify-ide-integrity || (${pkgs.libnotify}/bin/notify-send -u critical \"verify-ide-integrity FAILED\" \"Check: journalctl --user -u verify-ide-integrity\"; exit 1)'";
     };
     Install = {
-      WantedBy = [ "graphical-session.target" ];
+      WantedBy = ["graphical-session.target"];
     };
   };
 
@@ -343,7 +343,7 @@ in {
     lsp
     ++ cli
     ++ gui
-    ++ [ verifyIdeIntegrity ]
+    ++ [verifyIdeIntegrity]
     ++ lib.optionals (on "zoom") [pkgs.zoom-us]
     ++ lib.optionals (on "java") [pkgs.temurin-bin]
     ++ lib.optionals (on "julia") [pkgs.julia-bin]
