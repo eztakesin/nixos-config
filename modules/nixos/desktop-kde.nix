@@ -43,7 +43,11 @@ in {
     # The desktop's look (home/modules/plasma.nix): the Itchy global theme, the Zafiro icons and the cursor.
     mypkgs.itchy-kde-theme
     pkgs.zafiro-icons
-    cursor
+  ]
+  # The recoloured macOS cursor only when explicitly chosen: nixpkgs marks apple_cursor unfree, so
+  # redistributable images default to stock `breeze_cursors` (my/public.nix).
+  ++ lib.optional (d.cursor.theme == "macOS-TransFlag") cursor
+  ++ [
     ((pkgs.catppuccin-sddm.override {
         inherit flavor accent;
         font = "Noto Sans";

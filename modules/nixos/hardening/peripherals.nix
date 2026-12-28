@@ -1,7 +1,11 @@
 # Peripheral hardening: USB device policy, Bluetooth kept but tightened, DMA/IOMMU,
 # unused kernel modules disabled, firmware updates.
-{ pkgs, lib, my, ... }:
-let
+{
+  pkgs,
+  lib,
+  my,
+  ...
+}: let
   # Protocols and filesystems this laptop never uses. A blacklist only stops autoloading, so an
   # `install … false` rule is added as well to refuse explicit loads.
   unusedModules = [
@@ -21,8 +25,7 @@ let
     "hfsplus"
     "udf"
   ];
-in
-{
+in {
   # ── USB ──────────────────────────────────────────────────────────────────────
   # Devices present at boot (boot key, internal webcam/BT, a plugged-in YubiKey) are kept; anything
   # inserted later is blocked unless a rule allows it. Rules: every Yubico device, then the exact rules for
@@ -40,12 +43,13 @@ in
       my.user.username
     ];
     dbus.enable = true; # for usbguard-notifier
-    rules = ''
-      allow id 1050:*
-    ''
-    + (my.usbguard.rules or "");
+    rules =
+      ''
+        allow id 1050:*
+      ''
+      + (my.usbguard.rules or "");
   };
-  environment.systemPackages = [ pkgs.usbguard-notifier ];
+  environment.systemPackages = [pkgs.usbguard-notifier];
 
   # usbguard-notifier: a desktop notice for every blocked device, with Allow and Reject buttons; Allow admits it
   # until it is unplugged, like the command above. The package's own unit sits in share/systemd/user, where
@@ -53,9 +57,9 @@ in
   # on the IPC socket.
   systemd.user.services.usbguard-notifier = {
     description = "USBGuard notifier";
-    wantedBy = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    after = [ "graphical-session.target" ];
+    wantedBy = ["graphical-session.target"];
+    partOf = ["graphical-session.target"];
+    after = ["graphical-session.target"];
     unitConfig.ConditionUser = my.user.username;
     serviceConfig = {
       ExecStart = "${pkgs.usbguard-notifier}/bin/usbguard-notifier";
@@ -76,17 +80,19 @@ in
   };
 
   # ── DMA / IOMMU ──────────────────────────────────────────────────────────────
-  # The A315-24P has no Thunderbolt; still force the IOMMU on for DMA isolation of internal devices.
-  boot.kernelParams = [
+  # Force the IOMMU on x86_64 hardware for DMA isolation of internal devices.
+  boot.kernelParams = lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
     "amd_iommu=on"
     "iommu=force"
   ];
 
   # ── Unused kernel modules ────────────────────────────────────────────────────
   boot.blacklistedKernelModules = unusedModules;
-  boot.extraModprobeConfig = lib.concatMapStringsSep "\n" (
-    m: "install ${m} ${pkgs.coreutils}/bin/false"
-  ) unusedModules;
+  boot.extraModprobeConfig =
+    lib.concatMapStringsSep "\n" (
+      m: "install ${m} ${pkgs.coreutils}/bin/false"
+    )
+    unusedModules;
 
   # ── Firmware updates ─────────────────────────────────────────────────────────
   services.fwupd.enable = true;

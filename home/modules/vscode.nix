@@ -2,8 +2,11 @@
 # Marketplace extensions are fetched and pinned by hash. Dropped vs. the macOS set: ms-python.vscode-pylance
 # (its licence restricts it to Microsoft's own VS Code build; pyright is installed instead) and the
 # macOS-only binary-plist extension. See https://nixos.ssf.network/reference/packages/ to switch back to `pkgs.vscode`.
-{ pkgs, ... }:
+{ pkgs, lib, my, ... }:
 let
+  # Redistributable baseline (`my.features.distributable = true` by default): omits Cursor (proprietary)
+  # and Microsoft VS Marketplace extensions whose terms limit them to Microsoft's own products.
+  distributable = (my.features or { }).distributable or false;
   # Common security baseline enforced on every activation for BOTH VSCodium and Cursor.
   # Verified present in both upstream VS Code/VSCodium and Cursor.app; paired with
   # `mutableUserSettings = true` so interactive UI tweaks stay writable while these
@@ -88,7 +91,7 @@ in
         christian-kohler.path-intellisense
         alexdima.copy-relative-path
       ]
-      ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
+      ++ lib.optionals (!distributable) (pkgs.vscode-utils.extensionsFromVscodeMarketplace [
         { name = "nix"; publisher = "bbenoist"; version = "1.0.1"; sha256 = "sha256-qwxqOGublQeVP2qrLF94ndX/Be9oZOn+ZMCFX1yyoH0="; }
         { name = "emojisense"; publisher = "bierner"; version = "0.10.0"; sha256 = "sha256-PD8edYuJu6QHPYIM08kV85LuKh0H0/MIgFmMxSJFK5M="; }
         { name = "markdown-checkbox"; publisher = "bierner"; version = "0.4.0"; sha256 = "sha256-AoPcdN/67WOzarnF+GIx/nans38Jan8Z5D0StBWIbkk="; }
@@ -134,14 +137,14 @@ in
         { name = "shellcheck"; publisher = "timonwong"; version = "0.39.5"; sha256 = "sha256-8f9LGmNE8ilPYZmbJpmmAx9DkKJXbQzAia11rM3wTec="; }
         { name = "markdown-all-in-one"; publisher = "yzhang"; version = "3.6.3"; sha256 = "sha256-xJhbFQSX1DDDp8iE/R8ep+1t5IRusBkvjHcNmvjrboM="; }
         { name = "json"; publisher = "zainchen"; version = "2.0.2"; sha256 = "sha256-nC3Q8KuCtn/jg1j/NaAxWGvnKe/ykrPm2PUjfsJz8aI="; }
-      ];
+      ]);
     };
   };
 
   # Cursor IDE via Home-Manager (previously raw `code-cursor` in packages.nix),
   # inheriting the verified workspace-trust and auto-task guardrails supported by Cursor.
   programs.cursor = {
-    enable = true;
+    enable = !distributable;
     profiles.default = {
       mutableUserSettings = true;
       userSettings = cursorSecuritySettings;

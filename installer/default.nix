@@ -12,14 +12,148 @@
   inputs,
   self,
   cobaltSource,
+  cobaltSystem,
+  cobaltEdition ? "cobalt",
+  rescueSystem,
+  my,
   config,
   pkgs,
   lib,
   ...
-}:
-let
-  cobalt = self.nixosConfigurations.cobalt;
-  rescue = self.nixosConfigurations.rescue.config;
+}: let
+  cobalt = cobaltSystem; # the system this image installs: cobalt, cobalt-dist, cobalt-dist-cn, or cobalt-arm64*
+  cobaltPkgs = cobalt.pkgs;
+  rescue = rescueSystem.config;
+  bp = p: "${builtins.path {path = p;}}";
+  opName = my.user.username;
+  hmUser = cobalt.config.home-manager.users.${opName} or null;
+  hmPackages =
+    if hmUser != null
+    then (hmUser.home.packages or [])
+    else [];
+  hmExtraDeps =
+    if hmUser != null
+    then (hmUser.home.extraDependencies or [])
+    else [];
+  pkgOutputs = outs: ps:
+    lib.concatMap (
+      p: lib.concatMap (o: lib.optional (p ? ${o}) p.${o}) outs
+    )
+    ps;
+  chosenPaths = drv: lib.concatMap (c: c.paths or []) (drv.drvAttrs.chosenOutputs or []);
+
+  # Depth-1 build inputs, flake sources, and multi-output derivations required by `install.sh`
+  # OFFLINE-REBIND (`nixos-install --offline --no-write-lock-file --flake`) when customising `my`,
+  # creating the buyer-only `.sops.yaml` + encrypted `secrets/users.yaml`, and switching locale/user/disk
+  # ids without any compiler toolchain or internet access.
+  offlineBuildSources =
+    [
+      inputs.nixpkgs.outPath
+      inputs.home-manager.outPath
+      inputs.plasma-manager.outPath
+      inputs.disko.outPath
+      inputs.impermanence.outPath
+      inputs.lanzaboote.outPath
+      inputs.sops-nix.outPath
+      inputs.nixos-hardware.outPath
+      inputs.rust-overlay.outPath
+      inputs.nix-flatpak.outPath
+      (bp "${inputs.nixpkgs}/pkgs/stdenv/generic/default-builder.sh")
+      (bp "${inputs.nixpkgs}/pkgs/stdenv/generic/source-stdenv.sh")
+      (bp "${inputs.nixpkgs}/nixos/modules/system/etc/setup-etc.pl")
+      (bp "${inputs.nixpkgs}/nixos/modules/system/activation/lib/lib.sh")
+      (bp "${inputs.nixpkgs}/nixos/modules/config/update-users-groups.pl")
+      (bp "${inputs.nixpkgs}/nixos/modules/programs/bash/inputrc")
+      (bp "${inputs.nixpkgs}/pkgs/by-name/ma/makeDBusConf/make-session-conf.xsl")
+      (bp "${inputs.nixpkgs}/pkgs/by-name/ma/makeDBusConf/make-system-conf.xsl")
+      (bp "${inputs.home-manager}/lib/bash/home-manager.sh")
+      (bp "${inputs.disko}/disk-deactivate")
+      "${cobalt.config.environment.etc."binfmt.d/nixos.conf".source}"
+    ]
+    ++ lib.optionals (inputs ? lanzaboote && inputs.lanzaboote ? inputs) (
+      lib.concatLists [
+        (lib.optional (inputs.lanzaboote.inputs ? nixpkgs) inputs.lanzaboote.inputs.nixpkgs.outPath)
+        (lib.optional (inputs.lanzaboote.inputs ? crane) inputs.lanzaboote.inputs.crane.outPath)
+        (lib.optional (inputs.lanzaboote.inputs ? rust-overlay) inputs.lanzaboote.inputs.rust-overlay.outPath)
+        (lib.optional (inputs.lanzaboote.inputs ? pre-commit) inputs.lanzaboote.inputs.pre-commit.outPath)
+        (lib.optional (
+            inputs.lanzaboote.inputs ? pre-commit
+            && inputs.lanzaboote.inputs.pre-commit ? inputs
+            && inputs.lanzaboote.inputs.pre-commit.inputs ? flake-compat
+          )
+          inputs.lanzaboote.inputs.pre-commit.inputs.flake-compat.outPath)
+      ]
+    )
+    ++ lib.optionals (inputs ? impermanence && inputs.impermanence ? inputs) (
+      lib.optional (inputs.impermanence.inputs ? home-manager) inputs.impermanence.inputs.home-manager.outPath
+    );
+
+  offlineBuildTools =
+    [
+      cobaltPkgs.stdenvNoCC
+      cobaltPkgs.perl
+      cobaltPkgs.libxslt.bin
+      cobaltPkgs.findXMLCatalogs
+      cobaltPkgs.lndir
+      cobaltPkgs.makeBinaryWrapper
+      cobaltPkgs.makeShellWrapper
+      cobaltPkgs.lkl.lib
+      cobaltPkgs.jq.bin
+      cobaltPkgs.e2fsprogs.bin
+      cobaltPkgs.lvm2.bin
+      cobaltPkgs.openssl.bin
+      cobaltPkgs.util-linux.bin
+      cobaltPkgs.util-linuxMinimal.bin
+      cobaltPkgs.cryptsetup.bin
+      cobaltPkgs.dconf.lib
+      cobaltPkgs.pcsclite.lib
+      cobaltPkgs.zstd.bin
+      cobaltPkgs.cpio
+      cobaltPkgs.cacert.p11kit
+      cobaltPkgs.python3
+      cobaltPkgs.python3Packages.json5
+      cobaltPkgs.sd-switch
+      cobaltPkgs.desktop-file-utils
+      cobaltPkgs.shared-mime-info
+      cobaltPkgs.makeInitrdNGTool
+      cobaltPkgs.systemdMinimal
+      cobaltPkgs.shadow.su
+      cobaltPkgs.bind.host
+      cobaltPkgs.libressl.nc
+      cobaltPkgs.gawk
+      cobaltPkgs.gnugrep
+      cobaltPkgs.gnused
+      cobaltPkgs.findutils
+      cobaltPkgs.coreutils-full
+      cobaltPkgs.bash
+      cobaltPkgs.bashInteractive
+      cobaltPkgs.kmod
+      cobaltPkgs.glibc.bin
+      cobaltPkgs.getent
+      cobalt.config.sops.package
+      cobalt.config.system.build.etc
+      cobalt.config.system.build.initialRamdisk
+      cobalt.config.system.path
+    ]
+    ++ lib.filter (x: x != null) (
+      map (u: u.unit or null) (lib.attrValues cobalt.config.system.build.units)
+    )
+    ++ chosenPaths cobalt.config.system.path
+    ++ lib.optionals (cobalt.config.environment.etc ? "fish/generated_completions") (
+      chosenPaths cobalt.config.environment.etc."fish/generated_completions".source
+    )
+    ++ lib.optionals (hmUser != null && hmUser ? home && hmUser.home ? path) (
+      chosenPaths hmUser.home.path
+    )
+    ++ hmExtraDeps
+    ++ pkgOutputs ["out" "bin" "man" "doc" "info" "qt5" "host" "nc" "p11kit" "su" "lib" "lastlog"] (
+      cobalt.config.environment.systemPackages ++ hmPackages
+    );
+
+  offlineBuildRefs = pkgs.writeText "cobalt-offline-build-refs" (
+    lib.concatMapStringsSep "\n" toString (offlineBuildSources ++ offlineBuildTools) + "\n"
+  );
+
   # Identity of the installer UKI in the systemd-boot menu (boot.c, type #2 entries: title = PRETTY_NAME,
   # version = VERSION_ID, sort key = IMAGE_ID). The NixOS generations carry lanzaboote's sort key and
   # loader.conf keeps `default nixos-*`, so this entry is listed but never selected by default.
@@ -30,8 +164,7 @@ let
     PRETTY_NAME="cobalt installer"
     VERSION_ID="${config.system.nixos.label}"
   '';
-in
-{
+in {
   imports = [
     "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal-new-kernel-no-zfs.nix"
   ];
@@ -43,7 +176,10 @@ in
     # line. scripts/install.sh therefore writes the iso9660 image itself into the key's installer partition.
     volumeID = "COBALT_INSTALL";
     squashfsCompression = "zstd -Xcompression-level 6";
-    storeContents = [ cobalt.config.system.build.toplevel ];
+    storeContents = [
+      cobalt.config.system.build.toplevel
+      offlineBuildRefs
+    ];
     # The anonymous rescue system (installer/rescue.nix) that install.sh step 7 writes to the key stick: its
     # ISO image for the installer partition and its (unsigned) UKI for the ESP. Plain files on the medium,
     # outside the squashfs, read from /iso/rescue/.
@@ -74,6 +210,7 @@ in
   # directories — `self.outPath` of a `path:` reference carries all of that) and the install script,
   # readable from the live system.
   environment.etc."cobalt/config".source = cobaltSource;
+  environment.etc."cobalt/edition".text = "${cobaltEdition}\n";
   # What the OFFLINE mode of install.sh consumes: the system closure as built, and the
   # disko scripts generated for exactly this configuration — `disko --mode destroy,format,mount --flake`
   # would evaluate and build the same derivation on the target, needing nixpkgs inputs that no runtime

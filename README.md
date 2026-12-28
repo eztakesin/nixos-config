@@ -53,14 +53,16 @@ planned and the known weaknesses.
 ## Personalising
 
 Your own values go in `my/private.nix`, which git ignores: copy the commented template
-[`my/example.private.nix`](my/example.private.nix) and change what you need. It is merged over
-[`my/default.nix`](my/default.nix) key by key, so a few lines are enough. For the desktop, for example:
+[`my/example.private.nix`](my/example.private.nix) and change what you need. [`my/default.nix`](my/default.nix) merges it
+over [`my/public.nix`](my/public.nix) key by key, so a few lines are enough. The public baseline defaults to a neutral
+hostname (`cobalt`), the stable `linuxPackages_latest` kernel, the stock `breeze_cursors` pointer theme, and
+`features.distributable = true` (zero non-redistributable proprietary packages; only redistributable firmware and
+microcode are permitted). For desktop tweaks, for example:
 
 ```nix
 {
   desktop = {
     iconTheme = "Zafiro-icons-Dark";
-    cursor = { fill = "#5BCEFA"; outline = "#F5A9B8"; };
     scale = 1.5;
     clock = { format = "12h"; seconds = false; lockScreen = "h:mm AP"; };
   };
@@ -75,29 +77,34 @@ dock.
 
 | Path | Contents |
 |---|---|
-| `flake.nix` | inputs, the host factory, the installer image outputs |
-| `my/` | placeholders for identity and disk ids, and the desktop's defaults; your values go in the git-ignored `my/private.nix` (template: `my/example.private.nix`) |
+| `flake.nix` | inputs, the host factory, `cobalt` / `cobalt-dist` / `cobalt-dist-cn` and installer image outputs |
+| `my/` | `my/public.nix` (redistributable defaults), `my/editions/` (`dist.nix`, `dist-cn.nix`), and `my/default.nix` (merges git-ignored `my/private.nix`; template: `my/example.private.nix`) |
 | `hosts/cobalt/` | the laptop: hardware support and the disk layout (disko) |
 | `modules/nixos/` | the hardened module set: boot chain, impermanence, network, sandboxing, service hardening, users, desktop |
 | `home/` | the operator's Home-Manager profile |
 | `pkgs/` | bubblewrap sandbox wrappers for the browsers and the document viewer; the Itchy theme and the macOS cursor |
 | `installer/` | the offline installer image, and the anonymous rescue system it writes to the key stick |
 | `scripts/` | `flash-usb.sh` (macOS/Linux), `install.sh`, `vm-rehearsal.sh`, `sync-key-stick.sh` (the spare key stick; installed as a command) |
-| `secrets/` | sops-encrypted secrets |
+| `secrets/` | sops-encrypted secrets (template recipient config: `.sops.example.yaml`) |
 | `example.CM.min.yaml` | skeleton of the mihomo profile that `secrets/mihomo.yaml` holds |
 
 ## Build
 
 ```sh
-# evaluate only — works on any host with Nix
-nix eval --raw .#nixosConfigurations.cobalt.config.system.build.toplevel.drvPath
+# evaluate only — works on any host with Nix (clean redistributable baseline)
+nix eval --raw .#nixosConfigurations.cobalt-dist.config.system.build.toplevel.drvPath
 
-# the installer image; `path:` so that the git-ignored my/private.nix is included
+# build the operator's own offline installer (reads git-ignored my/private.nix via `path:`)
 nix build path:.#images.installer
+
+# build the clean redistributable installer (physically ignores my/private.nix, .sops.yaml and secrets/)
+nix build .#images.installer-dist
 ```
 
-The logo is the NixOS snowflake by Tim Cuthbertson ([nixos-artwork](https://github.com/NixOS/nixos-artwork),
-CC BY 4.0), recoloured with the transgender flag the way [hyfetch](https://github.com/hykilpikonna/hyfetch) does.
+The logo is the "NixOS Logo" by Simon Frankau, Tim Cuthbertson, and Daniel Baker
+([nixos/branding](https://github.com/NixOS/branding),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), recoloured with the transgender flag the way
+[hyfetch](https://github.com/hykilpikonna/hyfetch) does.
 
 ## Support
 
@@ -177,3 +184,17 @@ u146gwwuvfh97ufw4l329ry5ld0amxy740xjgj90wkx3qjkwc2yd6dysm6khfmk5m4mlrhkz65kmqnwx
 <!-- donate:end -->
 
 </details>
+
+## License
+
+The configuration in this repository is released under the [MIT License](LICENSE).
+
+Material from other people keeps its own terms: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). That file also says what an
+image built from this repository contains and where its source code is.
+
+The MIT License covers the code. It does not grant any right to the name
+"cobalt", to this project's logo or to its merchandise artwork.
+
+The NixOS name and logo are trademarks of the NixOS Foundation. This project is
+not affiliated with or endorsed by the NixOS Foundation.

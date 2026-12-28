@@ -1,0 +1,17 @@
+# Template of .sops.yaml for your own installation (contains NO operator keys).
+# Copy to `.sops.yaml` and replace the placeholder age public keys below with:
+#   1. your YubiKey PIV age recipient (`age-plugin-yubikey --list`)
+#   2. your offline paper recovery age public key (`age-keygen`)
+#   3. your target laptop's host age public key (`/persist/var/lib/sops-nix/key.txt`)
+# One key_group = any-of (never split into multiple key_groups — that becomes all-of).
+keys:
+  - &yk age1REPLACE_WITH_YOUR_YUBIKEY_AGE_RECIPIENT
+  - &paper age1REPLACE_WITH_YOUR_OFFLINE_PAPER_AGE_PUBLIC_KEY
+  - &cobalt age1REPLACE_WITH_YOUR_TARGET_HOST_AGE_PUBLIC_KEY
+creation_rules:
+  - path_regex: ^secrets/.*\.ya?ml$
+    key_groups:
+      - age:
+          - *yk
+          - *paper
+          - *cobalt

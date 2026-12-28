@@ -11,7 +11,7 @@
 # Deliberately left alone for now: NetworkManager and iwd (new MT7902 driver; iwd needs AF_ALG and the
 # kernel keyring), udisks2, dbus, the display manager and nix-daemon — they need privileges a generic
 # profile would take away. Second round after the hardware is stable.
-{ ... }:
+{ config, lib, ... }:
 let
   # A oneshot that reads and writes only its own directories: no network, no devices, no privileges.
   strictOneshot = {
@@ -51,10 +51,16 @@ let
   };
 in
 {
-  # man-page index (man-db): 8.8 → 0.4 in the offline measurement.
-  systemd.services.mandb.serviceConfig = strictOneshot;
-
-  # nix-flatpak's install and weekly update units: 9.4 → 9.0.
-  systemd.services.flatpak-managed-install.serviceConfig = flatpakInstall;
-  systemd.services.flatpak-managed-install-timer.serviceConfig = flatpakInstall;
+  systemd.services =
+    {
+      # man-page index (man-db): 8.8 → 0.4 in the offline measurement.
+      mandb.serviceConfig = strictOneshot;
+    }
+    # nix-flatpak's install and weekly update units: 9.4 → 9.0 (only when declared packages/auto-update exist).
+    // lib.optionalAttrs ((config.services.flatpak.packages or [ ]) != [ ]) {
+      flatpak-managed-install.serviceConfig = flatpakInstall;
+    }
+    // lib.optionalAttrs (config.services.flatpak.update.auto.enable or false) {
+      flatpak-managed-install-timer.serviceConfig = flatpakInstall;
+    };
 }

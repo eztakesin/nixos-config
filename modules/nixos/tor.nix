@@ -5,8 +5,14 @@
 # Interaction with mihomo: with the TUN active, Tor's own connections to guard relays leave through the
 # proxy like everything else (the guard sees the proxy exit, the proxy exit sees a Tor handshake). To send
 # Tor directly instead, add `PROCESS-NAME,tor,DIRECT` to the mihomo rules.
-{ mypkgs, ... }:
 {
+  lib,
+  my,
+  mypkgs,
+  ...
+}:
+# Omitted in mainland editions (`my.features.mainland`, `flake.nix` `cobalt-dist-cn`).
+lib.mkIf (!((my.features or {}).mainland or false)) {
   services.tor = {
     enable = true;
     client.enable = true;
@@ -16,6 +22,6 @@
     };
   };
 
-  # Tor Browser inside its bubblewrap sandbox (pkgs/default.nix, hardening/sandbox.nix).
-  environment.systemPackages = [ mypkgs.tor-browser-bwrap ];
+  # Tor Browser inside its bubblewrap sandbox when available on hostPlatform (pkgs/default.nix, hardening/sandbox.nix).
+  environment.systemPackages = lib.optional (mypkgs ? tor-browser-bwrap) mypkgs.tor-browser-bwrap;
 }

@@ -18,6 +18,7 @@
   config,
   pkgs,
   lib,
+  my,
   mypkgs,
   ...
 }:
@@ -88,7 +89,7 @@ let
       }
     '';
   }
-  // lib.optionalAttrs (mypkgs ? tor-browser-bwrap) {
+  // lib.optionalAttrs (mypkgs ? tor-browser-bwrap && !((my.features or { }).mainland or false)) {
     tor-browser-bwrap =
       let
         tbb = "${mypkgs.tor-browser-bwrap.passthru.package}/share/tor-browser";

@@ -61,7 +61,7 @@ let
         Id = "tile-gap";
         Name = "Tile gap";
         Description = "Sets the gap between tiled windows on every screen and virtual desktop";
-        License = "GPL-3.0-or-later";
+        License = "MIT"; # the whole repository is MIT (LICENSE)
         EnabledByDefault = false;
       };
       X-Plasma-API = "javascript";

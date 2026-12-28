@@ -94,16 +94,9 @@
     poppler-utils
     w3m
     protonmail-bridge
-    claude-code
     codex
-    antigravity-cli
-    antigravity-ide
-    copilot-node-server
-    copilot-language-server
     # AI coding agent built for the terminal
     opencode
-    # Cursor's agent on the command line (cursor-agent); the Cursor editor itself is programs.cursor (vscode.nix)
-    cursor-cli
   ];
 
   gui = with pkgs; [
@@ -116,8 +109,6 @@
     protonmail-desktop
     qalculate-qt
     easylpac
-    proton-vpn
-    discord
     # AI coding agent desktop client
     opencode-desktop
     # Monitor your system resources and processes
@@ -154,6 +145,19 @@
     iplookup-gtk
     # Multi-column Fediverse client application for desktop
     fedistar
+  ];
+  # Proprietary programs whose licences forbid redistribution: omitted whenever `my.features.distributable`
+  # is true (the public baseline and `cobalt-dist` / `cobalt-dist-cn`); opted into only on a personal machine
+  # via `features.distributable = false;` in git-ignored `my/private.nix`.
+  proprietary = with pkgs; [
+    claude-code
+    antigravity-cli
+    antigravity-ide
+    copilot-node-server
+    copilot-language-server
+    # Cursor's agent on the command line (cursor-agent); the Cursor editor itself is programs.cursor (vscode.nix)
+    cursor-cli
+    discord
   ];
   # Layer 2 integrity audit helper: verifies that NixOS IDE/Electron binaries
   # resolve inside the read-only `/nix/store`, checks extension immutability,
@@ -304,12 +308,14 @@ in {
   # Override explicitly only for trusted packages with `--ignore-scripts=false`.
   home.sessionVariables = {
     NPM_CONFIG_IGNORE_SCRIPTS = "true";
+    NPM_CONFIG_MIN_RELEASE_AGE = "7";
     NPM_CONFIG_AUDIT = "true";
     PNPM_CONFIG_IGNORE_SCRIPTS = "true";
   };
 
   systemd.user.sessionVariables = {
     NPM_CONFIG_IGNORE_SCRIPTS = "true";
+    NPM_CONFIG_MIN_RELEASE_AGE = "7";
     NPM_CONFIG_AUDIT = "true";
     PNPM_CONFIG_IGNORE_SCRIPTS = "true";
   };
@@ -335,18 +341,22 @@ in {
   # `.npmrc` overrides `~/.npmrc`, so the ENV vars above are authoritative.
   home.file.".npmrc".text = ''
     ignore-scripts=true
+    min-release-age=7
     audit=true
     fund=false
   '';
 
-  home.packages =
+  home.packages = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) (
     lsp
     ++ cli
     ++ gui
     ++ [verifyIdeIntegrity]
+    ++ lib.optionals (!(on "distributable")) proprietary
+    ++ lib.optionals (!(on "mainland")) [pkgs.proton-vpn]
     ++ lib.optionals (on "zoom") [pkgs.zoom-us]
     ++ lib.optionals (on "java") [pkgs.temurin-bin]
     ++ lib.optionals (on "julia") [pkgs.julia-bin]
     ++ lib.optionals (on "foundry") [pkgs.foundry]
-    ++ lib.optionals (on "azure") [pkgs.azure-cli];
+    ++ lib.optionals (on "azure") [pkgs.azure-cli]
+  );
 }

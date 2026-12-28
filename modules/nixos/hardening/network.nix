@@ -4,13 +4,15 @@
 # nixpkgs 55bfb4d (services.mihomo) and sing-tun v0.4.27.
 {
   config,
+  my,
   lib,
   pkgs,
   ...
 }:
 let
   mihomoSecret = ../../../secrets/mihomo.yaml;
-  haveMihomo = builtins.pathExists mihomoSecret; # the module is inert until the encrypted config exists
+  # Inert until the encrypted config exists, and always disabled in mainland editions (`my.features.mainland`).
+  haveMihomo = builtins.pathExists mihomoSecret && !((my.features or { }).mainland or false);
   tunDevice = "Meta"; # must match `tun.device` in the mihomo config
 in
 {

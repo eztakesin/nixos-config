@@ -1,7 +1,7 @@
 # Host: cobalt — Acer Aspire 3 A315-24P-R70F (chassis N23C3).
 #   Ryzen 3 7320U (Zen2 "Mendocino") · Radeon 610M (RDNA2) · 16 GB LPDDR5 soldered
 #   Wi-Fi/BT: MediaTek MT7902 (in-tree driver since Linux 7.1, see hardware.nix).
-# Storage/crypto/boot model: https://nixos.ssf.network/reference/architecture/
+# Storage/crypto/boot model: https://nixos.ssf.network/architecture/overview/
 { inputs, my, lib, pkgs, ... }:
 {
   imports = [

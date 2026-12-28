@@ -10,35 +10,43 @@
 #    Chinese (Simplified and Traditional schemas, home/modules/input-method.nix), Mozc for Japanese, one US layout
 #    with AltGr dead keys for Spanish, German and French, then the addons and entries from my/private.nix.
 #    The profile below is the default for every account; the operator's home links to it.
-{ pkgs, lib, my, ... }:
-let
+{
+  pkgs,
+  lib,
+  my,
+  ...
+}: let
   flavor = my.look.flavor or "latte";
   accent = my.look.accent or "blue";
 
   # Order = the order of the Ctrl+Space cycle and of the tray list; the first entry is the "off" state.
-  imItems = [
-    "keyboard-us"
-    "rime"
-    "mozc"
-    "keyboard-us-altgr-intl" # é è ê ë ñ ü ß ç œ « » ¿ ¡ with AltGr (right Alt), US letters otherwise
-  ] ++ (my.inputMethods.extraItems or [ ]);
-  profile = {
-    "Groups/0" = {
-      Name = "Default";
-      "Default Layout" = "us";
-      DefaultIM = "rime";
-    };
-    GroupOrder."0" = "Default";
-  }
-  // lib.listToAttrs (
-    lib.imap0 (
-      i: name:
-      lib.nameValuePair "Groups/0/Items/${toString i}" {
-        Name = name;
-        Layout = "";
-      }
-    ) imItems
-  );
+  imItems =
+    [
+      "keyboard-us"
+      "rime"
+      "mozc"
+      "keyboard-us-altgr-intl" # é è ê ë ñ ü ß ç œ « » ¿ ¡ with AltGr (right Alt), US letters otherwise
+    ]
+    ++ (my.inputMethods.extraItems or []);
+  profile =
+    {
+      "Groups/0" = {
+        Name = "Default";
+        "Default Layout" = "us";
+        DefaultIM = "rime";
+      };
+      GroupOrder."0" = "Default";
+    }
+    // lib.listToAttrs (
+      lib.imap0 (
+        i: name:
+          lib.nameValuePair "Groups/0/Items/${toString i}" {
+            Name = name;
+            Layout = "";
+          }
+      )
+      imItems
+    );
 
   # fontconfig: put the regional font first when the text's language matches.
   prefer = lang: generic: family: ''
@@ -50,26 +58,52 @@ let
   '';
   # Ordered like oxalica's list: "zh" also matches zh-TW and zh-HK, whose rules come later and win.
   cjk = [
-    { lang = "zh"; noto = "SC"; sarasa = "SC"; }
-    { lang = "zh-TW"; noto = "TC"; sarasa = "TC"; }
-    { lang = "zh-HK"; noto = "HK"; sarasa = "HC"; }
-    { lang = "ja"; noto = "JP"; sarasa = "J"; }
-    { lang = "ko"; noto = "KR"; sarasa = "K"; }
+    {
+      lang = "zh";
+      noto = "SC";
+      sarasa = "SC";
+    }
+    {
+      lang = "zh-TW";
+      noto = "TC";
+      sarasa = "TC";
+    }
+    {
+      lang = "zh-HK";
+      noto = "HK";
+      sarasa = "HC";
+    }
+    {
+      lang = "ja";
+      noto = "JP";
+      sarasa = "J";
+    }
+    {
+      lang = "ko";
+      noto = "KR";
+      sarasa = "K";
+    }
   ];
-in
-{
+in {
   i18n.defaultLocale = my.locale.default;
-  i18n.supportedLocales = lib.unique (
-    [
-      "${my.locale.default}/UTF-8"
-      "zh_CN.UTF-8/UTF-8"
-      "zh_TW.UTF-8/UTF-8"
-      "ja_JP.UTF-8/UTF-8"
-      "es_ES.UTF-8/UTF-8"
-      "de_DE.UTF-8/UTF-8"
-      "fr_FR.UTF-8/UTF-8"
-    ]
-    ++ my.locale.extra
+  # Pre-bake all 7 site/installer locales in deterministic order so selecting any one during an offline
+  # rebind does not trigger a `glibc-locales` rebuild (which would require C toolchain inputs).
+  i18n.supportedLocales = lib.sort builtins.lessThan (
+    lib.unique (
+      [
+        "C.UTF-8/UTF-8"
+        "en_US.UTF-8/UTF-8"
+        "zh_CN.UTF-8/UTF-8"
+        "zh_TW.UTF-8/UTF-8"
+        "ja_JP.UTF-8/UTF-8"
+        "de_DE.UTF-8/UTF-8"
+        "nl_NL.UTF-8/UTF-8"
+        "es_ES.UTF-8/UTF-8"
+        "fr_FR.UTF-8/UTF-8"
+        "${my.locale.default}/UTF-8"
+      ]
+      ++ my.locale.extra
+    )
   );
 
   fonts = {
@@ -104,7 +138,7 @@ in
           "Noto Serif"
           "Noto Serif CJK SC"
         ];
-        emoji = [ "Noto Color Emoji" ];
+        emoji = ["Noto Color Emoji"];
       };
       localConf = ''
         <?xml version="1.0" encoding="UTF-8"?>
@@ -112,11 +146,12 @@ in
         <fontconfig>
           <!-- Regional variants by language (modules/nixos/locale-fonts.nix). -->
         ${lib.concatMapStrings (
-          c:
-          prefer c.lang "sans-serif" "Noto Sans CJK ${c.noto}"
-          + prefer c.lang "serif" "Noto Serif CJK ${c.noto}"
-          + prefer c.lang "monospace" "Sarasa Mono ${c.sarasa}"
-        ) cjk}
+            c:
+              prefer c.lang "sans-serif" "Noto Sans CJK ${c.noto}"
+              + prefer c.lang "serif" "Noto Serif CJK ${c.noto}"
+              + prefer c.lang "monospace" "Sarasa Mono ${c.sarasa}"
+          )
+          cjk}
         </fontconfig>
       '';
     };
@@ -130,11 +165,12 @@ in
       addons =
         (with pkgs; [
           fcitx5-rime
+          fcitx5-chewing # Traditional Chinese Bopomofo; pre-baked alongside Rime/Mozc for offline zh_TW
           fcitx5-mozc
           catppuccin-fcitx5 # candidate-window themes, one per flavour and accent
         ])
         # my.inputMethods.extraAddons: nixpkgs attribute paths from my/private.nix
-        ++ map (path: lib.getAttrFromPath (lib.splitString "." path) pkgs) (my.inputMethods.extraAddons or [ ])
+        ++ map (path: lib.getAttrFromPath (lib.splitString "." path) pkgs) (my.inputMethods.extraAddons or [])
         ++ (with pkgs; [
           fcitx5-gtk
           kdePackages.fcitx5-qt

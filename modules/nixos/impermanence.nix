@@ -3,7 +3,7 @@
 # snapshot disko took at install time (@root-blank). Verified by evaluation against nixpkgs 55bfb4d +
 # impermanence 7b1d382; unit shape follows impermanence PR #321 (the README's postDeviceCommands example
 # is blocked by an assertion under systemd stage-1).
-# Limits are documented at https://nixos.ssf.network/reference/architecture/ (§5) — this is a hygiene layer on top of FDE, not a
+# Limits are documented at https://nixos.ssf.network/architecture/overview/ (§5) — this is a hygiene layer on top of FDE, not a
 # confidentiality mechanism by itself.
 {utils, ...}: let
   rootDev = "/dev/vg/root";

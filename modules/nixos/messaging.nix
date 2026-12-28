@@ -17,10 +17,15 @@
 #
 # Disappearing-message timers are configured inside each app; they do not protect against the other
 # endpoint keeping copies, and local state still relies on full-disk encryption.
-{inputs, ...}: {
-  imports = [inputs.nix-flatpak.nixosModules.nix-flatpak];
+{ inputs, lib, my, ... }:
+let
+  mainland = (my.features or { }).mainland or false;
+in
+{
+  imports = [ inputs.nix-flatpak.nixosModules.nix-flatpak ];
 
-  services.flatpak = {
+  # Disabled in mainland editions (`cobalt-dist-cn`) so first boot does not auto-fetch Signal, Element, or Telegram.
+  services.flatpak = lib.mkIf (!mainland) {
     remotes = [
       {
         name = "flathub";

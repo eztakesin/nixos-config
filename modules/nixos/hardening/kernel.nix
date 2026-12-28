@@ -11,7 +11,7 @@
 # impractical until an x86_64 builder + self-hosted cache (attic/harmonia, `my.cache`) exist, so we DEFAULT
 # to the stock cached `linuxPackages_testing` for now. To switch to the self-compiled hardened kernel,
 # set:  boot.kernelPackages = pkgs.linuxPackagesFor hardenedKernel;  (the derivation is defined below).
-{ pkgs, lib, ... }:
+{ pkgs, lib, my, ... }:
 let
   hardenedKernel = pkgs.linux_testing.override {
     # RC Kconfig symbols drift between releases; don't abort the build on a renamed/removed symbol.
@@ -53,9 +53,15 @@ let
   };
 in
 {
-  # Stock cached testing kernel for now (the self-compiled hardened kernel is deferred until a
-  # builder + cache exist). `hardenedKernel` above stays defined, ready to swap in.
-  boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_testing;
+  # Redistributable editions (`my.features.distributable = true`) use the latest stable released kernel
+  # (`linuxPackages_latest`, e.g. 7.3.x >= 7.1 so in-tree MT7902 Wi-Fi still works without an `-rc` testing
+  # kernel); personal non-distributable builds keep `linuxPackages_testing` when `distributable = false`.
+  boot.kernelPackages = lib.mkDefault (
+    if (my.features or { }).distributable or false then
+      pkgs.linuxPackages_latest
+    else
+      pkgs.linuxPackages_testing
+  );
 
   # ── Runtime hardening: sysctls ────────────────────────────────────────────────
   boot.kernel.sysctl = {
