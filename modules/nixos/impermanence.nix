@@ -51,7 +51,7 @@ in {
       {
         directory = "/var/lib/private";
         mode = "0700";
-      } # DynamicUser service state (e.g. mihomo); mode works around impermanence #254/#93
+      } # DynamicUser service state; mode works around impermanence #254/#93
     ];
     files = ["/etc/machine-id"];
   };

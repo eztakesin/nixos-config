@@ -1,18 +1,19 @@
-# Messengers and a Fediverse client, installed declaratively as Flatpaks (nix-flatpak) so they run confined with
+# Messengers, installed declaratively as Flatpaks (nix-flatpak) so they run confined with
 # portal-mediated access (hardening/sandbox.nix) instead of as unconfined Nix packages:
 #   - Signal (primary): end-to-end encrypted by default.
 #   - Element (Matrix): end-to-end encrypted rooms.
 #   - Telegram: ordinary chats are "cloud chats", encrypted only between the app and Telegram's servers,
 #     which can read them; the end-to-end "secret chats" exist only in the mobile and macOS apps, not in
 #     Telegram Desktop. Use it for what may be read server-side. https://telegram.org/faq#secret-chats
-#   - Tokodon: KDE's client for Mastodon and compatible servers (the Fediverse). Bluesky has no Linux app; its
-#     web app runs in the sandboxed Firefox.
+# The Fediverse client is not one of them: Fedistar is an ordinary nixpkgs package (home/modules/packages.nix)
+# and runs unconfined; it replaced the Tokodon Flatpak on 2026-11-13. Bluesky has no Linux app; its web app
+# runs in the sandboxed Firefox.
 #
 # Files: none of them can read the home folder (overrides below). A file reaches an app only through the file
 # dialog, which the desktop draws outside the sandbox (the file chooser portal, xdg-desktop-portal-kde) and which
 # passes on just the files picked in it, as the open panel does for a sandboxed macOS app.
 #
-# Keys at rest: Signal and Element keep the key to their local data, Tokodon its login, in KWallet, which the login
+# Keys at rest: Signal and Element keep the key to their local data in KWallet, which the login
 # password opens at login (pam_kwallet, which the Plasma module enables for the login stack that SDDM uses).
 #
 # Disappearing-message timers are configured inside each app; they do not protect against the other

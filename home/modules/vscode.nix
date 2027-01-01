@@ -1,7 +1,7 @@
 # Editor: VSCodium (telemetry-free build of VS Code) with the operator's extension set.
 # Marketplace extensions are fetched and pinned by hash. Dropped vs. the macOS set: ms-python.vscode-pylance
 # (its licence restricts it to Microsoft's own VS Code build; pyright is installed instead) and the
-# macOS-only binary-plist extension. See https://nixos.ssf.network/reference/packages/ to switch back to `pkgs.vscode`.
+# macOS-only binary-plist extension.
 { pkgs, lib, my, ... }:
 let
   # Redistributable baseline (`my.features.distributable = true` by default): omits Cursor (proprietary)

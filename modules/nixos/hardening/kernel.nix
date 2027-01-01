@@ -8,9 +8,9 @@
 # https://github.com/Kicksecure/security-misc  https://wiki.nixos.org/wiki/NixOS_Hardening
 #
 # BUILD COST: this hardened kernel is NOT served by cache.nixos.org — it must be compiled. That is
-# impractical until an x86_64 builder + self-hosted cache (attic/harmonia, `my.cache`) exist, so we DEFAULT
-# to the stock cached `linuxPackages_testing` for now. To switch to the self-compiled hardened kernel,
-# set:  boot.kernelPackages = pkgs.linuxPackagesFor hardenedKernel;  (the derivation is defined below).
+# impractical until an x86_64 builder + self-hosted cache (attic/harmonia, `my.cache`) exist, so the DEFAULT
+# is a stock cached kernel (which one: boot.kernelPackages below). To switch to the self-compiled hardened
+# kernel, set:  boot.kernelPackages = pkgs.linuxPackagesFor hardenedKernel;  (the derivation is defined below).
 { pkgs, lib, my, ... }:
 let
   hardenedKernel = pkgs.linux_testing.override {
@@ -76,9 +76,9 @@ in
     "kernel.sysrq" = 0; # disable magic SysRq
 
     # Network-stack hardening (firewall/DNS/MAC live in network.nix — no overlapping keys there)
-    # Reverse-path filtering: loose (2), the systemd default. Strict mode (1) would drop the replies to the
-    # proxy's connections once mihomo's TUN routes all traffic through its own table; the nftables firewall
-    # does its own loose check with the TUN exempted (network.nix, checkReversePath).
+    # Reverse-path filtering: loose (2), the systemd default. Strict mode (1) drops replies as soon as
+    # traffic is routed through a second table, which is what a tunnel interface does; the nftables
+    # firewall does its own loose check (network.nix, checkReversePath).
     "net.ipv4.conf.all.rp_filter" = 2;
     "net.ipv4.conf.default.rp_filter" = 2;
     "net.ipv4.conf.all.accept_redirects" = false;

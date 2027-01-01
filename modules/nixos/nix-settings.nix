@@ -21,8 +21,9 @@
     allow-import-from-derivation = false; # purity: no IFD
 
     # Substituters: cache.nixos.org + (optionally) your self-hosted attic/harmonia cache serving the
-    # custom hardened kernel. Each cache MUST carry its own vetted public key. No China mirrors (user is
-    # on VPN/mihomo). For a *fully offline* install use `substituters` (not extra-), so a missing default
+    # custom hardened kernel. Each cache MUST carry its own vetted public key. No mirror of
+    # cache.nixos.org is configured. For a *fully offline* install use `substituters` (not extra-), so a
+    # missing default
     # doesn't stall — see installer notes.
     substituters = [
       "https://cache.nixos.org"
@@ -36,7 +37,7 @@
     # Let a remote x86_64 builder pull deps from its own substituters instead of copying from the Mac.
     builders-use-substitutes = true;
 
-    # Flaky-link tuning (you roam / route through mihomo; fail fast instead of hanging).
+    # Flaky-link tuning (you roam; fail fast instead of hanging).
     connect-timeout = 10;
     download-attempts = 3;
     stalled-download-timeout = 10;

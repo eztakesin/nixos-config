@@ -14,6 +14,9 @@
   cobaltSource,
   cobaltSystem,
   cobaltEdition ? "cobalt",
+  # The redistributable images rebuild the system for the buyer's settings; the operator's own image is
+  # built for its final settings and has no probe.
+  rebindProbe ? null,
   rescueSystem,
   my,
   config,
@@ -43,7 +46,8 @@
   chosenPaths = drv: lib.concatMap (c: c.paths or []) (drv.drvAttrs.chosenOutputs or []);
 
   # Depth-1 build inputs, flake sources, and multi-output derivations required by `install.sh`
-  # OFFLINE-REBIND (`nixos-install --offline --no-write-lock-file --flake`) when customising `my`,
+  # OFFLINE-REBIND (`nix build --offline --no-write-lock-file` of the disko script and the system closure before
+  # disko runs, then `nixos-install --system <that closure>`) when customising `my`,
   # creating the buyer-only `.sops.yaml` + encrypted `secrets/users.yaml`, and switching locale/user/disk
   # ids without any compiler toolchain or internet access.
   offlineBuildSources =
@@ -154,6 +158,23 @@
     lib.concatMapStringsSep "\n" toString (offlineBuildSources ++ offlineBuildTools) + "\n"
   );
 
+  # The lists above were written by hand and never tried; the first real attempt needed far more than
+  # they name. What an offline rebuild needs is now derived from the build graphs (./rebind-inputs.nix).
+  # The hand-made lists stay: they cost little and name tools install.sh itself calls.
+  rebindInputs = lib.optional (rebindProbe != null) (import ./rebind-inputs.nix {
+    inherit lib;
+    inherit (pkgs) runCommand writeText python3;
+    embedded = [
+      cobalt.config.system.build.toplevel
+      cobalt.config.system.build.destroyFormatMount
+      cobalt.config.system.build.mount
+    ];
+    probes = [
+      rebindProbe.config.system.build.toplevel
+      rebindProbe.config.system.build.destroyFormatMount
+    ];
+  });
+
   # Identity of the installer UKI in the systemd-boot menu (boot.c, type #2 entries: title = PRETTY_NAME,
   # version = VERSION_ID, sort key = IMAGE_ID). The NixOS generations carry lanzaboote's sort key and
   # loader.conf keeps `default nixos-*`, so this entry is listed but never selected by default.
@@ -176,10 +197,12 @@ in {
     # line. scripts/install.sh therefore writes the iso9660 image itself into the key's installer partition.
     volumeID = "COBALT_INSTALL";
     squashfsCompression = "zstd -Xcompression-level 6";
-    storeContents = [
-      cobalt.config.system.build.toplevel
-      offlineBuildRefs
-    ];
+    storeContents =
+      [
+        cobalt.config.system.build.toplevel
+        offlineBuildRefs
+      ]
+      ++ rebindInputs;
     # The anonymous rescue system (installer/rescue.nix) that install.sh step 7 writes to the key stick: its
     # ISO image for the installer partition and its (unsigned) UKI for the ESP. Plain files on the medium,
     # outside the squashfs, read from /iso/rescue/.

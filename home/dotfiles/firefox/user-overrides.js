@@ -5,7 +5,7 @@
  *
  * Priorities: RFP + letterboxing, WebRTC off, WebGL off, push off;
  * JS JIT / WASM / Service Workers on. DNS is delegated to the system
- * (mihomo / resolved). Verify in about:config: _my_overrides.parrot
+ * resolver. Verify in about:config: _my_overrides.parrot
  ***********************************************************/
 
 user_pref("_my_overrides.parrot", "START: user-overrides.js loaded");
@@ -27,7 +27,7 @@ user_pref("privacy.globalprivacycontrol.enabled", true);
 user_pref("datareporting.usage.uploadEnabled", false);
 user_pref("browser.ping-centre.telemetry", false);
 
-/*** Built-in VPN off (mihomo handles routing) ***/
+/*** Mozilla's built-in IP protection off (routing is the system's business) ***/
 user_pref("browser.ipProtection.enabled", false);
 
 /*** AI features off ***/
@@ -49,7 +49,7 @@ user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 /*** Theme (installed from AMO; the selection is pinned here) ***/
 user_pref("extensions.activeThemeID", "{cc29223b-6794-43bb-9dfb-54487bef733a}");
 
-/*** 0700 DNS: delegate to the system resolver (mihomo when up) ***/
+/*** 0700 DNS: delegate to the system resolver ***/
 user_pref("network.trr.mode", 5);
 user_pref("network.trr.uri", "");
 user_pref("network.trr.custom_uri", "");
@@ -119,7 +119,7 @@ user_pref("font.name.serif.zh-CN", "serif");
 user_pref("font.cjk_pref_fallback_order", "zh-cn,zh-hk,zh-tw,ja");
 
 /*** Sandbox (pkgs/bwrap-app.nix): the bubblewrap sandbox reaches the desktop only through the portal, so links
- *   for other apps (login callbacks such as io.element.desktop: and tokodon:, mailto:) and "open with" for
+ *   for other apps (an app's login callback, mailto:) and "open with" for
  *   downloads go there. 1 = always; the default, 2, uses the portal only inside Flatpak or Snap. ***/
 user_pref("widget.use-xdg-desktop-portal.open-uri", 1);
 user_pref("widget.use-xdg-desktop-portal.mime-handler", 1);

@@ -19,5 +19,18 @@ let
         else v
     )
     b;
+  merged = merge public private;
 in
-  merge public private
+  # A source tree without ./global.nix is the Mainland tree: the global-only modules are not in it, and
+  # the switch that describes it is not left to my/private.nix.
+  if builtins.pathExists ./global.nix
+  then merged
+  else
+    merged
+    // {
+      features =
+        (merged.features or {})
+        // {
+          mainland = true;
+        };
+    }

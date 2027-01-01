@@ -34,7 +34,7 @@ in
       ];
       homeDirsRo = desktopRo;
       # A filtered session bus with two names. The desktop portal: links for other apps, such as an app's login
-      # callback (io.element.desktop:, tokodon:) or mailto:, leave the sandbox through it (user-overrides.js turns
+      # callback or mailto:, leave the sandbox through it (user-overrides.js turns
       # this on). Firefox's own name: a link opened while Firefox runs reaches the running instance instead of
       # stopping at the locked profile.
       dbusTalk = ["org.freedesktop.portal.Desktop"];
@@ -62,22 +62,9 @@ in
     # Portable bubblewrap sandbox helper + targeted AppArmor installer for non-NixOS Linux hosts.
     portable-linux-bwrap = pkgs.callPackage ./portable-bwrap.nix {};
   }
-  // lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
-    # Tor Browser (x86_64 only in nixpkgs). Its state lives in "~/.tor project" (the nixpkgs package marks
-    # itself as a packaged app); its bundled tor runs inside the same sandbox.
-    tor-browser-bwrap = mkBwrapApp {
-      pname = "tor-browser";
-      package = pkgs.tor-browser;
-      program = "${pkgs.tor-browser}/bin/tor-browser";
-      binName = "tor-browser";
-      network = true;
-      gpu = true;
-      audio = true;
-      downloads = true;
-      homeDirs = [
-        ".tor project"
-        ".cache/tor project"
-      ];
-      homeDirsRo = desktopRo;
-    };
-  }
+  # Packages only the global edition has (absent from the Mainland source tree).
+  // (
+    if builtins.pathExists ./global.nix
+    then import ./global.nix {inherit pkgs lib mkBwrapApp desktopRo;}
+    else {}
+  )

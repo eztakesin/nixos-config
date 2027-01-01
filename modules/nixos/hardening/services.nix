@@ -5,9 +5,9 @@
 #   systemd-analyze security            # one line per service, 0 = fully sandboxed, 10 = unconfined
 #   systemd-analyze security <unit>     # every setting, explained
 #
-# Already well confined by their own units, so not touched here: tor, polkit, power-profiles-daemon, pcscd,
-# rtkit, timesyncd, resolved, upower, logind, usbguard, bluetooth, fwupd, and mihomo (DynamicUser,
-# ProtectSystem=strict, a system-call filter, once its profile exists).
+# Already well confined by their own units, so not touched here: polkit, power-profiles-daemon, pcscd,
+# rtkit, timesyncd, resolved, upower, logind, usbguard, bluetooth and fwupd. The same holds for the
+# services the global edition adds (their modules say how they are confined).
 # Deliberately left alone for now: NetworkManager and iwd (new MT7902 driver; iwd needs AF_ALG and the
 # kernel keyring), udisks2, dbus, the display manager and nix-daemon — they need privileges a generic
 # profile would take away. Second round after the hardware is stable.

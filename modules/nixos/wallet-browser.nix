@@ -4,7 +4,7 @@
 # fixed hash outlives a day, and Flathub has no Canary. The Flathub package pins each dev release by its hash and runs
 # Chrome's own sandbox inside Flatpak's (zypak); nix-flatpak installs it and updates it weekly (messaging.nix).
 #
-# Extensions: only the ones in my.walletBrowser.extensions (Rabby Wallet by default), installed from the Chrome Web
+# Extensions: only the ones in my.walletBrowser.extensions (Rabby Wallet and Phantom by default, my/global.nix), installed from the Chrome Web
 # Store by their ids, so a look-alike extension under another id cannot be added. Policies are a plain file under
 # /etc/opt/chrome/policies/managed: the Flatpak's launcher links the host's policy files into its own /etc
 # (chrome.sh in https://github.com/flathub/com.google.ChromeDev), but only regular files (find -type f), so the file

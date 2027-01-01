@@ -3,9 +3,9 @@
 # CRITICAL SEPARATION OF CONCERNS:
 #   - System secrets (modules/nixos/secrets.nix, repo root `.sops.yaml`) include
 #     the unattended host age key (`/persist/var/lib/sops-nix/key.txt`, `&cobalt`)
-#     so systemd stage-1 can decrypt boot-time secrets (user password hashes,
-#     mihomo profile) into tmpfs `/run/secrets` without a YubiKey plugged in.
-#   - Personal high-value secrets (wallet mnemonics, exchange API keys, personal
+#     so systemd stage-1 can decrypt boot-time secrets (user password hashes and what
+#     system services need) into tmpfs `/run/secrets` without a YubiKey plugged in.
+#   - Personal high-value secrets (recovery phrases, API keys, personal
 #     tokens, recovery codes) MUST NEVER be encrypted to the host key `&cobalt`!
 #     This module writes `~/secrets/.sops.yaml` using ONLY `my.sops.personalRecipients`
 #     (YubiKey PIV age identity + offline paper backup), so decrypting any personal

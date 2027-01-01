@@ -1,0 +1,5 @@
+# Account names taken by services that only the global edition runs. scripts/install.sh refuses
+# them as login names when this file is present (one name per line; this file is not part of the
+# Mainland tree, where those services do not exist).
+mihomo
+tor

@@ -1,11 +1,11 @@
 # Application confinement. Three layers, none complete on its own:
-#   - Flatpak + xdg-desktop-portal for the messengers (messaging.nix): each app sees its own data, files come
+#   - Flatpak + xdg-desktop-portal for Flatpak apps (the global edition installs some): each app sees its own data, files come
 #     through the portal's file chooser.
 #   - bubblewrap wrappers (pkgs/bwrap-app.nix, oxalica's pattern) for the programs that open untrusted
-#     content: Firefox, Tor Browser (tor.nix) and the document viewer. Firefox gets a filtered session bus with
-#     the desktop portal and its own name (pkgs/default.nix): links for other apps leave through the portal, and
-#     links from other apps reach the running Firefox. Tor Browser and the viewer get no bus. Uploads and
-#     downloads go through the Downloads folder.
+#     content: Firefox, the document viewer, and in the global edition a second browser (sandbox-global.nix).
+#     Firefox gets a filtered session bus with the desktop portal and its own name (pkgs/default.nix): links
+#     for other apps leave through the portal, and links from other apps reach the running Firefox. The
+#     viewer gets no bus. Uploads and downloads go through the Downloads folder.
 #   - AppArmor profiles for those same programs, in COMPLAIN mode: they log what a program does beyond its
 #     profile without blocking it. On the laptop, collect the log, complete the profiles, then switch them to
 #     enforce (state = "enforce"):
@@ -89,23 +89,21 @@ let
       }
     '';
   }
-  // lib.optionalAttrs (mypkgs ? tor-browser-bwrap && !((my.features or { }).mainland or false)) {
-    tor-browser-bwrap =
-      let
-        tbb = "${mypkgs.tor-browser-bwrap.passthru.package}/share/tor-browser";
-      in
-      ''
-        abi <abi/4.0>,
-        include <tunables/global>
-        profile tor-browser-bwrap ${tbb}/firefox {
-          ${browserCommon}
-          include "${closure "tor-browser" [ mypkgs.tor-browser-bwrap.passthru.package ]}"
-          ${tbb}/** mrix,
-          owner "@{HOME}/.tor project/**" rwlk,
-          owner "@{HOME}/.cache/tor project/**" rwlk,
-        }
-      '';
-  };
+  # Profiles of the sandboxed programs that only the global edition has (absent from the Mainland tree).
+  // (
+    if builtins.pathExists ./sandbox-global.nix then
+      import ./sandbox-global.nix {
+        inherit
+          lib
+          my
+          mypkgs
+          browserCommon
+          closure
+          ;
+      }
+    else
+      { }
+  );
 in
 {
   security.apparmor = {

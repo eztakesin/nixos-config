@@ -28,6 +28,13 @@ set -euo pipefail
 LABELS=(disk-a-usb-ESP disk-a-usb-reserved disk-a-usb-installer disk-a-usb-interop)
 HEADER_BYTES=$((32 * 1024 * 1024))
 
+# The boot loader's two file names carry the UEFI name of the machine type.
+case "$(uname -m)" in
+  x86_64) BOOT_EFI=EFI/BOOT/BOOTX64.EFI; LOADER_EFI=EFI/systemd/systemd-bootx64.efi ;;
+  aarch64) BOOT_EFI=EFI/BOOT/BOOTAA64.EFI; LOADER_EFI=EFI/systemd/systemd-bootaa64.efi ;;
+  *) printf 'error: unsupported machine type: %s\n' "$(uname -m)" >&2; exit 1 ;;
+esac
+
 usage() {
   cat <<'EOT'
 usage: sync-key-stick                  list the USB disks present and what the USB policy blocks
@@ -173,7 +180,7 @@ fi
 src=$(mktemp -d /run/sync-key-stick-src.XXXXXX)
 mount --bind /boot "$src"
 mount -o remount,bind,ro "$src"
-for f in EFI/BOOT/BOOTX64.EFI EFI/systemd/systemd-bootx64.efi loader/loader.conf; do
+for f in "$BOOT_EFI" "$LOADER_EFI" loader/loader.conf; do
   [ -f "$src/$f" ] || die "the key stick's /boot has no $f: is /boot mounted from it?"
 done
 
@@ -219,7 +226,7 @@ rsync -rt --delete --modify-window=2 "$src"/ "$mnt"/
 umount "$mnt"                               # remounting drops the cache: the comparison reads the stick
 mount -o ro,umask=0077 "$t_esp" "$mnt"
 diff -r -q "$src" "$mnt" >/dev/null || die "the spare's ESP differs from /boot after the copy"
-[ -f "$mnt/EFI/BOOT/BOOTX64.EFI" ] || die "the spare's ESP has no EFI/BOOT/BOOTX64.EFI after the copy"
+[ -f "$mnt/$BOOT_EFI" ] || die "the spare's ESP has no $BOOT_EFI after the copy"
 echo "  $(find "$src" -type f | wc -l | tr -d ' ') files, read back and identical"
 umount "$mnt"; rmdir "$mnt"; mnt=
 

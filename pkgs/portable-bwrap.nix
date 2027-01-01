@@ -1,9 +1,11 @@
 # Portable bubblewrap sandbox launcher (`cobalt-sandbox`) for non-NixOS Linux distributions
 # (Ubuntu 24.04+, Debian, Fedora, Arch on x86_64 and aarch64).
 #
-# Uses open-source Mesa / glvnd / libdrm render paths ONLY (no proprietary NVIDIA paths) and pairs with
-# `scripts/portable-linux/install-apparmor.sh` for targeted per-binary userns AppArmor confinement on
-# Ubuntu 24.04+ without loosening `kernel.apparmor_restrict_unprivileged_userns`.
+# Uses open-source Mesa / glvnd / libdrm render paths ONLY (no proprietary NVIDIA paths). On Ubuntu
+# 24.04+ the kernel refuses user namespaces to unprofiled programs; `share/cobalt-sandbox/install-apparmor.sh`
+# (built from scripts/portable-linux/, with this package's bubblewrap path filled in) installs a profile
+# for exactly that binary, without loosening `kernel.apparmor_restrict_unprivileged_userns`.
+# Not yet tried on an Ubuntu host.
 {
   lib,
   stdenvNoCC,
@@ -208,7 +210,16 @@
       fi
     fi
 
-    exec "$BWRAP" "''${BWRAP_ARGS[@]}" -- "$PROG" "''${TARGET_ARGS[@]}"
+    # Not `exec`: the cleanup above has to run when the program ends, so this shell stays.
+    rc=0
+    "$BWRAP" "''${BWRAP_ARGS[@]}" -- "$PROG" "''${TARGET_ARGS[@]}" || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$(${coreutils}/bin/cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ] \
+      && [ ! -f /etc/apparmor.d/cobalt-bwrap ]; then
+      echo "cobalt-sandbox: this system restricts user namespaces through AppArmor. If the error above says" >&2
+      echo "  'setting up uid map: Permission denied' or similar, run (it changes host policy, read it first):" >&2
+      echo "  sudo sh ${placeholder "out"}/share/cobalt-sandbox/install-apparmor.sh" >&2
+    fi
+    exit "$rc"
   '';
 in
   stdenvNoCC.mkDerivation {
@@ -224,7 +235,9 @@ in
       ${sandboxBin}
       SCRIPT_EOF
           chmod 0755 "$out/bin/cobalt-sandbox"
-          install -m 0755 ${apparmorInstall} "$out/share/cobalt-sandbox/install-apparmor.sh"
+          substitute ${apparmorInstall} "$out/share/cobalt-sandbox/install-apparmor.sh" \
+            --replace-fail '@bwrap@' '${bubblewrap}/bin/bwrap'
+          chmod 0755 "$out/share/cobalt-sandbox/install-apparmor.sh"
           install -m 0755 ${apparmorUninstall} "$out/share/cobalt-sandbox/uninstall-apparmor.sh"
           runHook postInstall
     '';

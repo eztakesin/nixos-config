@@ -83,11 +83,16 @@
     # - `my` (via my/default.nix): clean MIT baseline `my/public.nix` merged with local `my/private.nix`.
     # - `myDist` / `myDistCN`: clean redistributable editions that physically ignore `my/private.nix`.
     my = import ./my;
-    myDist = import ./my/editions/dist.nix;
-    myDistCN = import ./my/editions/dist-cn.nix;
+    # Read from the filtered trees themselves (defined below), like everything else an edition evaluates.
+    myDist = import "${cobaltSourceDist}/my/editions/dist.nix";
+    myDistCN =
+      assert lib.assertMsg (mainlandTreeFindings == [])
+      "cobalt: the Mainland source tree names components it leaves out (checks/mainland-tree.nix):\n  ${lib.concatStringsSep "\n  " mainlandTreeFindings}";
+        import "${cobaltSourceDistCN}/my/editions/dist-cn.nix";
 
-    # Unfree packages a distributable image may carry: ONLY those whose every licence allows redistribution
-    # (CPU microcode, Linux firmware). Any proprietary app fails evaluation immediately instead of slipping in.
+    # Unfree packages a distributable image may carry: only those whose every licence allows redistribution
+    # (in practice CPU microcode and device firmware; the predicate admits any package nixpkgs marks
+    # unfree-redistributable). A package that may not be redistributed fails evaluation instead of slipping in.
     redistributableOnly = pkg:
       lib.all (l: (l.free or true) || (l.redistributable or false)) (lib.toList (pkg.meta.license or []));
     unfreeConfig = m:
@@ -112,6 +117,9 @@
           ./nixos-config
           ./vm
           ./result
+          # Output of scripts/export-corresponding-sources.sh (images, source archives).
+          ./dist-release
+          ./dist-sources
         ]
       )
     );
@@ -142,20 +150,33 @@
       fileset = cobaltDistFiles;
     };
 
-    # 3. Mainland China redistributable source tree: additionally omits the proxy profile skeleton
-    #    and the Tor / proxy kill-switch source files themselves.
+    # 3. Mainland China redistributable source tree: the redistributable tree without the files that
+    #    exist only in the global edition. The list is `files` in my/global.nix, which is one of them,
+    #    so inside the Mainland tree this difference is empty and no file there lists the others (five
+    #    guarded imports name an entry point each: *global*.nix).
+    #    `my/default.nix` treats a tree without `my/global.nix` as the Mainland one.
+    cobaltGlobalOnlyFiles = lib.fileset.unions (
+      map (rel: lib.fileset.maybeMissing (./. + "/${rel}")) (
+        if builtins.pathExists ./my/global.nix
+        then (import ./my/global.nix).files
+        else []
+      )
+    );
     cobaltSourceDistCN = lib.fileset.toSource {
       root = ./.;
-      fileset = lib.fileset.difference cobaltDistFiles (
-        lib.fileset.unions (
-          map lib.fileset.maybeMissing [
-            ./example.CM.min.yaml
-            ./modules/nixos/tor.nix
-            ./modules/nixos/hardening/killswitch.nix
-          ]
-        )
-      );
+      fileset = lib.fileset.difference cobaltDistFiles cobaltGlobalOnlyFiles;
     };
+    # Leaving the files out is not enough if a shared file still talks about them. The rule and its
+    # word list are in a file of the global tree; every Mainland configuration is refused (myDistCN
+    # above) while it finds something.
+    mainlandTreeFindings =
+      if builtins.pathExists ./checks/mainland-tree.nix
+      then
+        import ./checks/mainland-tree.nix {
+          inherit lib;
+          tree = cobaltSourceDistCN;
+        }
+      else [];
 
     systems = ["x86_64-linux" "aarch64-linux"];
     forAllSystems = lib.genAttrs systems;
@@ -172,18 +193,49 @@
       };
 
     # Host factory. specialArgs carries the pinned inputs, the `my` data namespace, and custom pkgs.
+    #
+    # `src` is the tree the host's modules are read from. The operator's own systems read the flake's
+    # tree. An edition handed to others reads its filtered tree (cobaltSourceDist*), so the image is
+    # built from exactly the files it carries: the operator's `secrets/` and `.sops.yaml` are not in that
+    # tree and cannot enter the closure, and a file the tree lacks is noticed when the image is built,
+    # not on a buyer's machine.
     mkSystem = {
       hostName,
       system ? "x86_64-linux",
       extraModules ? [],
       my' ? my,
-    }:
+      src ? null,
+    }: let
+      backports =
+        if src == null
+        then import ./pkgs/backports
+        else import "${src}/pkgs/backports";
+      overlays = [
+        inputs.rust-overlay.overlays.default
+        backports # temporary: fcitx5-mozc 3.35 until the pinned nixpkgs carries it
+      ];
+    in
       lib.nixosSystem {
         inherit system;
         specialArgs = {
           inherit inputs;
           my = my';
-          mypkgs = self.packages.${system};
+          # The host's own package set, read from the host's tree and held to the host's licence rule:
+          # with `distributable = true` a package that may not be redistributed fails evaluation here
+          # too, instead of entering the system through pkgs/. (`self.packages` is built with
+          # allowUnfree, which is right for `nix build .#<name>` but not for a system that claims to
+          # be redistributable.)
+          mypkgs = import (
+            if src == null
+            then ./pkgs
+            else "${src}/pkgs"
+          ) {
+            pkgs = import nixpkgs {
+              inherit system overlays;
+              config = unfreeConfig my';
+            };
+            inherit inputs lib;
+          };
         };
         modules =
           [
@@ -193,18 +245,59 @@
             inputs.sops-nix.nixosModules.sops
             inputs.home-manager.nixosModules.home-manager
             {
-              nixpkgs.overlays = [
-                inputs.rust-overlay.overlays.default
-                (import ./pkgs/backports) # temporary, see pkgs/backports/default.nix
-              ];
+              nixpkgs.overlays = overlays;
               nixpkgs.config = unfreeConfig my';
             }
             {networking.hostName = lib.mkDefault hostName;}
-            ./hosts/${hostName}
+            (
+              if src == null
+              then ./hosts/${hostName}
+              else "${src}/hosts/${hostName}"
+            )
           ]
           ++ extraModules;
       };
-  in {
+
+    # A system like the one scripts/install.sh rebuilds offline on a buyer's machine: an edition's tree
+    # and host, read through my/default.nix as install.sh reads it, with settings that differ from the
+    # edition's in everything the installer asks for. Nobody installs it. The installer image compares
+    # its build graph with the embedded system's to learn which build inputs it has to carry
+    # (installer/rebind-inputs.nix).
+    mkRebindProbe = {
+      hostName,
+      system,
+      src,
+    }:
+      mkSystem {
+        inherit hostName system src;
+        my' = lib.recursiveUpdate (import "${src}/my") {
+          hostName = "rebind-probe";
+          user = {
+            username = "probe";
+            fullName = "Rebind Probe";
+            email = "probe@example.invalid";
+            timeZone = "Asia/Tokyo";
+          };
+          secondary = {
+            username = "probe2";
+            fullName = "Second Probe";
+            timeZone = "Asia/Tokyo";
+          };
+          locale.default = "ja_JP.UTF-8";
+          disks = {
+            usb = "/dev/disk/by-id/usb-REBIND_PROBE-0:0";
+            nvme = "/dev/disk/by-id/nvme-REBIND_PROBE";
+          };
+          desktop.scale = 1.75;
+        };
+      };
+  in
+    # my/global.nix and README.md are both in the global tree and both absent from the Mainland tree.
+    # One without the other means the tree is incomplete, and the usual cause is a new file that has
+    # not been added to git while the flake is read as a git flake (which shows only tracked files).
+    # Without this check such a tree would quietly evaluate as the Mainland edition.
+    assert lib.assertMsg ((builtins.pathExists ./my/global.nix) == (builtins.pathExists ./README.md))
+    "cobalt: incomplete source tree (my/global.nix and README.md must both be present or both absent). Are there new files not yet added to git? Then `git add` them, or use a path: flake reference."; {
     nixosConfigurations = {
       cobalt = mkSystem {hostName = "cobalt";};
 
@@ -212,10 +305,12 @@
       cobalt-dist = mkSystem {
         hostName = "cobalt";
         my' = myDist;
+        src = cobaltSourceDist;
       };
       cobalt-dist-cn = mkSystem {
         hostName = "cobalt";
         my' = myDistCN;
+        src = cobaltSourceDistCN;
       };
 
       # Offline-capable live installer carrying the full cobalt closure. Not built via mkSystem: a live
@@ -239,6 +334,11 @@
           my = myDist;
           cobaltSystem = self.nixosConfigurations.cobalt-dist;
           cobaltEdition = "cobalt-dist";
+          rebindProbe = mkRebindProbe {
+            hostName = "cobalt";
+            system = "x86_64-linux";
+            src = cobaltSourceDist;
+          };
           rescueSystem = self.nixosConfigurations.rescue;
         };
         modules = [./installer];
@@ -252,6 +352,11 @@
           my = myDistCN;
           cobaltSystem = self.nixosConfigurations.cobalt-dist-cn;
           cobaltEdition = "cobalt-dist-cn";
+          rebindProbe = mkRebindProbe {
+            hostName = "cobalt";
+            system = "x86_64-linux";
+            src = cobaltSourceDistCN;
+          };
           rescueSystem = self.nixosConfigurations.rescue;
         };
         modules = [./installer];
@@ -280,11 +385,13 @@
         hostName = "cobalt-arm64";
         system = "aarch64-linux";
         my' = myDist;
+        src = cobaltSourceDist;
       };
       cobalt-arm64-dist-cn = mkSystem {
         hostName = "cobalt-arm64";
         system = "aarch64-linux";
         my' = myDistCN;
+        src = cobaltSourceDistCN;
       };
 
       installer-arm64 = lib.nixosSystem {
@@ -306,6 +413,11 @@
           my = myDist;
           cobaltSystem = self.nixosConfigurations.cobalt-arm64-dist;
           cobaltEdition = "cobalt-arm64-dist";
+          rebindProbe = mkRebindProbe {
+            hostName = "cobalt-arm64";
+            system = "aarch64-linux";
+            src = cobaltSourceDist;
+          };
           rescueSystem = self.nixosConfigurations.rescue-arm64;
         };
         modules = [./installer];
@@ -319,6 +431,11 @@
           my = myDistCN;
           cobaltSystem = self.nixosConfigurations.cobalt-arm64-dist-cn;
           cobaltEdition = "cobalt-arm64-dist-cn";
+          rebindProbe = mkRebindProbe {
+            hostName = "cobalt-arm64";
+            system = "aarch64-linux";
+            src = cobaltSourceDistCN;
+          };
           rescueSystem = self.nixosConfigurations.rescue-arm64;
         };
         modules = [./installer];

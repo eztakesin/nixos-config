@@ -17,7 +17,42 @@
     cursorFill = d.cursor.fill;
     cursorOutline = d.cursor.outline;
   };
+  mainland = (my.features or {}).mainland or false;
+  # A stand-in for a program the Mainland edition does not ship: a store path with nothing in it.
+  absent = name:
+    pkgs.runCommand "not-in-this-edition" {meta.mainProgram = name;} "mkdir -p $out/bin";
 in {
+  # nixpkgs builds the Plasma network applet with the store paths of an OpenVPN client and of strongSwan's
+  # `ipsec` compiled in, and against the OpenConnect library, which puts three VPN clients into the
+  # closure of every Plasma system. The Mainland edition builds the applet against empty stand-ins and
+  # leaves out the applet's own VPN plugin pages. Wi-Fi, Ethernet and mobile broadband are unaffected.
+  nixpkgs.overlays = lib.optional mainland (_final: prev: {
+    kdePackages = prev.kdePackages.overrideScope (_kfinal: kprev: {
+      plasma-nm =
+        (kprev.plasma-nm.override {
+          openvpn = absent "openvpn";
+          strongswan = absent "ipsec";
+          openconnect = absent "openconnect";
+        }).overrideAttrs (old: {
+          postInstall =
+            (old.postInstall or "")
+            + ''
+              rm -rf "$out"/lib/qt-6/plugins/plasma/network/vpn
+              find "$out"/share/locale -name 'plasmanetworkmanagement_*ui.mo' -delete
+              # The handler that opens VPN profile files in the settings module.
+              rm -f "$out"/share/applications/org.kde.vpnimport.desktop
+              # A later release may add another such file: stop the build instead of shipping it.
+              left=$(find "$out" -iname '*vpn*')
+              if [ -n "$left" ]; then
+                echo "plasma-nm (Mainland edition): files named after VPN are left in the output:" >&2
+                echo "$left" >&2
+                exit 1
+              fi
+            '';
+        });
+    });
+  });
+
   services.desktopManager.plasma6.enable = true;
   services.displayManager = {
     sddm = {

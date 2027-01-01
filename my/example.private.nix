@@ -102,6 +102,5 @@
   # features = {
   #   distributable = false;
   #   interviewBrowser = true;
-  #   walletBrowser = true;
   # };
 }

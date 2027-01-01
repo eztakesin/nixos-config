@@ -5,7 +5,8 @@
 #
 # One-time enrollment after the first install (https://nixos.ssf.network/runbook/install/):
 #   sbctl create-keys  →  firmware: Secure Boot "Setup Mode" + set a supervisor password  →
-#   nixos-rebuild switch  →  sbctl enroll-keys --microsoft  →  reboot, enable Secure Boot  →
+#   nixos-rebuild switch  →  sbctl enroll-keys (no flags first; the runbook's step 17 says when
+#   --tpm-eventlog or, as the last resort, --microsoft is needed)  →  reboot, enable Secure Boot  →
 #   bootctl status  (expect "Secure Boot: enabled (user)")  →  sbctl verify
 { inputs, pkgs, lib, ... }:
 {

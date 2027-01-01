@@ -26,8 +26,7 @@ audited and rebuilt from one declarative source. Every protection also states wh
   [A fresh system on every boot →](https://nixos.ssf.network/architecture/ephemeral-system/)
 - **Network:** a default-deny firewall, an encrypted proxy, encrypted DNS, a Wi-Fi address that changes from
   network to network, and Tor. [Network →](https://nixos.ssf.network/architecture/network/)
-- **Sandboxes:** browsers and the document viewer in bubblewrap, messengers and a Fediverse client in Flatpak,
-  AppArmor profiles.
+- **Sandboxes:** browsers and the document viewer in bubblewrap, messengers in Flatpak, AppArmor profiles.
   [Applications →](https://nixos.ssf.network/architecture/applications/)
 - **Desktop:** KDE Plasma with the Itchy theme and tiling after i3 and dwm, a login screen that names no accounts,
   and input methods for Chinese, Japanese and the European languages. [Desktop and input methods →](https://nixos.ssf.network/architecture/desktop/)
@@ -56,8 +55,8 @@ Your own values go in `my/private.nix`, which git ignores: copy the commented te
 [`my/example.private.nix`](my/example.private.nix) and change what you need. [`my/default.nix`](my/default.nix) merges it
 over [`my/public.nix`](my/public.nix) key by key, so a few lines are enough. The public baseline defaults to a neutral
 hostname (`cobalt`), the stable `linuxPackages_latest` kernel, the stock `breeze_cursors` pointer theme, and
-`features.distributable = true` (zero non-redistributable proprietary packages; only redistributable firmware and
-microcode are permitted). For desktop tweaks, for example:
+`features.distributable = true` (no package that may not be redistributed; what nixpkgs marks unfree but
+redistributable, in practice firmware and microcode, is admitted). For desktop tweaks, for example:
 
 ```nix
 {
@@ -78,7 +77,7 @@ dock.
 | Path | Contents |
 |---|---|
 | `flake.nix` | inputs, the host factory, `cobalt` / `cobalt-dist` / `cobalt-dist-cn` and installer image outputs |
-| `my/` | `my/public.nix` (redistributable defaults), `my/editions/` (`dist.nix`, `dist-cn.nix`), and `my/default.nix` (merges git-ignored `my/private.nix`; template: `my/example.private.nix`) |
+| `my/` | `my/public.nix` (redistributable defaults), `my/editions/` (`dist.nix`, `dist-cn.nix`), `my/default.nix` (merges git-ignored `my/private.nix`; template: `my/example.private.nix`), and `my/global.nix` (what only the global edition has, including the list of files left out of the Mainland edition's source tree) |
 | `hosts/cobalt/` | the laptop: hardware support and the disk layout (disko) |
 | `modules/nixos/` | the hardened module set: boot chain, impermanence, network, sandboxing, service hardening, users, desktop |
 | `home/` | the operator's Home-Manager profile |
@@ -97,9 +96,16 @@ nix eval --raw .#nixosConfigurations.cobalt-dist.config.system.build.toplevel.dr
 # build the operator's own offline installer (reads git-ignored my/private.nix via `path:`)
 nix build path:.#images.installer
 
-# build the clean redistributable installer (physically ignores my/private.nix, .sops.yaml and secrets/)
+# build the clean redistributable installer: its system is evaluated from a filtered copy of this
+# tree that has no my/private.nix, no .sops.yaml and no secrets/
 nix build .#images.installer-dist
 ```
+
+On an installed machine the configuration is in `/persist/etc/cobalt/config`. Rebuild it with the `path:`
+form, `sudo nixos-rebuild switch --flake path:/persist/etc/cobalt/config#cobalt`: a plain path is read as a
+git flake as soon as the directory is a git repository, and a git flake does not see the git-ignored
+`my/private.nix`. A configuration that still has the placeholder disks of `my/public.nix` refuses to be
+switched to.
 
 The logo is the "NixOS Logo" by Simon Frankau, Tim Cuthbertson, and Daniel Baker
 ([nixos/branding](https://github.com/NixOS/branding),
@@ -118,7 +124,7 @@ The logo is the "NixOS Logo" by Simon Frankau, Tim Cuthbertson, and Daniel Baker
   compare the first and last six characters. The same addresses are listed at <https://play.ssf.network/donate>.
   For a private donation, use Monero or shielded Zcash; on the other networks the transfer is public.
 
-<!-- donate:start (a copy of the block the website's scripts/gen-donate.mjs writes. The data lives in .github/donate/; docs/site/scripts/check-donate.mjs fails the docs build if this block, the QR codes and addresses.json disagree) -->
+<!-- donate:start (the data lives in .github/donate/; the documentation site and the store show the same addresses and QR codes, so change all of them together and compare them with addresses.json) -->
 
 
 <img src=".github/donate/btc.svg" width="192" align="left" alt="QR code of the address for Bitcoin">

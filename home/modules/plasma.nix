@@ -85,16 +85,17 @@ let
     '';
   };
 
-  # The dock's apps; the wallet's Chrome (a Flatpak, modules/nixos/wallet-browser.nix) joins them after the other
-  # browsers when its feature is on.
-  chromeDev = "com.google.ChromeDev.desktop";
-  dock =
-    if !((my.features or { }).walletBrowser or false) then
-      d.dock
-    else if lib.elem "tor-browser.desktop" d.dock then
-      lib.concatMap (app: [ app ] ++ lib.optional (app == "tor-browser.desktop") chromeDev) d.dock
+  # The dock's apps, plus the entries that depend on a feature switch (my.desktop.dockOptional, from
+  # my/global.nix): each joins after the entry it names, or at the end when the dock has no such entry.
+  dock = lib.foldl' (
+    acc: e:
+    if !((my.features or { }).${e.feature} or false) then
+      acc
+    else if lib.elem e.after acc then
+      lib.concatMap (app: [ app ] ++ lib.optional (app == e.after) e.desktop) acc
     else
-      d.dock ++ [ chromeDev ];
+      acc ++ [ e.desktop ]
+  ) d.dock (d.dockOptional or [ ]);
 
   # Desktop n (1–10) on Super+n; Super+Shift+n moves the window there (Shift+digit as KDE records it, US layout).
   digits = [ "1" "2" "3" "4" "5" "6" "7" "8" "9" "0" ];
@@ -185,7 +186,7 @@ in
         height = 56;
         widgets = [
           {
-            # tor-browser.desktop is the bwrap wrapper's (pkgs/default.nix); the messengers' come from Flatpak.
+            # A wrapped browser's entry is the bwrap wrapper's (pkgs/); a Flatpak app brings its own.
             iconTasks.launchers = map (app: "applications:${app}") dock;
           }
         ];

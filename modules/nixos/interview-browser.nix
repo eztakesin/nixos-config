@@ -1,11 +1,12 @@
-# A Google Chrome for video interviews (on by default; my.features.interviewBrowser = false drops it). Native
+# A Google Chrome for video interviews (my.features.interviewBrowser; my/public.nix sets it to false, because
+# Google Chrome may not be redistributed: switch it on in my/private.nix together with distributable = false). Native
 # nixpkgs google-chrome, not a Flatpak: camera (/dev/video*, the internal webcam is admitted by USBGuard as present at
 # boot), microphone (PipeWire's Pulse socket) and screen sharing (xdg-desktop-portal-kde + PipeWire on Wayland) all
-# work without per-app overrides. It is a separate browser from the wallet's Chrome (wallet-browser.nix), which keeps
-# no camera and no microphone.
+# work without per-app overrides. It is a separate browser from the second Chrome the global edition can install
+# as a Flatpak, which keeps no camera and no microphone.
 #
-# Every Google Chrome reads its policies from /etc/opt/chrome/policies, and the wallet's policy file there
-# (wallet-browser.json: only Rabby/Phantom, every other extension blocked, no sign-in) would apply to this browser
+# Every Google Chrome reads its policies from /etc/opt/chrome/policies, and that other Chrome's policy file there
+# (two extensions allowed, every other one blocked, no sign-in) would apply to this browser
 # too. The launcher runs Chrome inside a strict WHITELIST bubblewrap sandbox (same principle as pkgs/bwrap-app.nix,
 # never `--dev-bind / /` with ad-hoc blacklist masks):
 #   - Read-only /nix/store, /run/current-system/sw, /run/opengl-driver, /run/systemd/resolve, /run/nscd.
@@ -181,10 +182,10 @@ in
 lib.mkIf enabled {
   environment.systemPackages = [ interviewChrome ];
 
-  # The mount point for the launcher's bind mount: /etc/opt/chrome has to exist on the host, also when the wallet's
-  # Chrome (the other user of the directory) is off. Chrome itself never reads this file.
+  # The mount point for the launcher's bind mount: /etc/opt/chrome has to exist on the host, also when the other
+  # user of the directory (a Flatpak Chrome of the global edition) is off. Chrome itself never reads this file.
   environment.etc."opt/chrome/README.interview-browser".text = ''
-    Policies for Google Chrome. The wallet's Chrome (Flatpak) reads policies/managed/ here; the interview Chrome
+    Policies for Google Chrome. A Chrome installed as a Flatpak reads policies/managed/ here; the interview Chrome
     sees its own policies mounted over this directory instead (modules/nixos/interview-browser.nix).
   '';
 }

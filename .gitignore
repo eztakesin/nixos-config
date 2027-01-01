@@ -1,6 +1,11 @@
 # Build artifacts
 result
 result-*
+# Release output of scripts/export-corresponding-sources.sh
+/dist-release/
+/dist-sources/
+# Built installer images and their checksums, kept locally (each is larger than GitHub takes as a release file)
+/release/
 
 # Documentation sources, the docs site, the commercial/store site, and business/marketing packages:
 # published separately and backed up manually via USB — the public config repository does not carry them.
@@ -9,7 +14,7 @@ result-*
 /Business/
 /business/
 
-# The real mihomo/Clash Meta profile holds proxy credentials; example.CM.min.yaml is the public skeleton.
+# A local profile that holds credentials: never commit it.
 CM.min.yaml
 
 # direnv

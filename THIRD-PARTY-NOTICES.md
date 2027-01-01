@@ -36,17 +36,25 @@ Foundation.
 | Itchy Plasma theme | `pkgs/itchy-kde-theme.nix` | jomada, https://gitlab.com/jomada/Itchy | MIT (repository); parts name GPL-3.0-or-later, LGPL and CC BY-SA 4.0 (wallpapers) |
 | apple_cursor | `pkgs/cursor-macos-transflag.nix` | ful1e5, https://github.com/ful1e5/apple_cursor | GPL-3.0; nixpkgs also marks it unfree as possibly derived from Apple's designs. Disabled by default and excluded from `cobalt-dist` / `cobalt-dist-cn` images. |
 | Zafiro icons | `modules/nixos/desktop-kde.nix` | zayronxio | GPL-3.0 (as packaged in nixpkgs) |
-| Catppuccin themes (SDDM, fcitx5, wallpapers) | several modules | Catppuccin, https://github.com/catppuccin | MIT |
+| Catppuccin themes (SDDM, fcitx5) | several modules | Catppuccin, https://github.com/catppuccin | MIT |
+| Login screen wallpaper (`nixos-wallpaper-catppuccin-*.png`; it shows the NixOS logo, see section 1) | `modules/nixos/desktop-kde.nix` | NixOS artwork, https://github.com/NixOS/nixos-artwork | CC BY-SA 4.0 |
 | Default desktop wallpaper | `my/public.nix` (`desktop.wallpaper`) | Made by the project author (generated with Midjourney) | Distributed as part of this project |
 
 ## 3. Images built from this repository
 
 An installer image contains the complete system: several thousand packages from
 nixpkgs, each under its own licence (GPL, LGPL, MPL, AGPL, BSD, MIT, Apache, OFL
-and others). The licence of every installed package can be listed with:
+and others). The licences of the packages the configuration installs directly can
+be listed with:
 
+    # system packages
     nix eval --json .#nixosConfigurations.cobalt-dist.config.environment.systemPackages \
       --apply 'ps: map (p: { name = p.name; license = p.meta.license or null; }) ps'
+    # the operator account's packages
+    nix eval --json .#nixosConfigurations.cobalt-dist.config.home-manager.users.operator.home.packages \
+      --apply 'ps: map (p: { name = p.name; license = p.meta.license or null; }) ps'
+
+These two lists do not include the libraries those packages depend on.
 
 The default public configuration (`my/public.nix`) and images offered to other
 people (`cobalt-dist`, `cobalt-dist-cn` in `flake.nix`) enforce
@@ -58,11 +66,22 @@ is redistributable but not free software (`linux-firmware`, `amd-ucode`,
 ### Source code
 
 For every binary in an image, the exact source is fixed by `flake.lock` and the
-package definitions it points to. The complete corresponding source of each
-published image (all upstream source archives, source checkouts and patches,
-verified and signed alongside the image checksum manifest) is published next to
-each image release at:
+package definitions it points to. A lock file is a pointer to the source, not
+the source.
 
-<!-- OWNER: Fill in the exact /source/<archive> URL and signed SHA256SUMS.asc URL
-     published next to each released image before opening binary distribution.
-     A flake.lock alone is a pointer to the source, not the source. -->
+No image has been published yet. When one is, the sources it was built from are
+published next to it, at <https://cobalt.ssf.network/source/>, together with a
+`SHA256SUMS` file that lists the image and the source archive, and a detached
+OpenPGP signature of that file. The archive is written by
+`scripts/export-corresponding-sources.sh` and contains, for the build graph of
+the published image:
+
+- every source the build downloaded: upstream archives, patches and source
+  checkouts (the fixed-output derivations of the graph);
+- the patches and build scripts kept inside nixpkgs and inside this repository;
+- the source trees of the flake's inputs, as locked;
+- the configuration tree the image carries.
+
+A few packages are repackaged by nixpkgs from an upstream binary. For those the
+archive holds the binary that was fetched, and `SOURCES-MANIFEST.tsv` in the
+archive names it; their source has to be obtained from the upstream project.

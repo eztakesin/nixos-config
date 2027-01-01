@@ -352,7 +352,8 @@ in {
     ++ gui
     ++ [verifyIdeIntegrity]
     ++ lib.optionals (!(on "distributable")) proprietary
-    ++ lib.optionals (!(on "mainland")) [pkgs.proton-vpn]
+    # Global edition only; the file is absent from the Mainland source tree.
+    ++ lib.optionals (!(on "mainland") && builtins.pathExists ./packages-global.nix) (import ./packages-global.nix {inherit pkgs;})
     ++ lib.optionals (on "zoom") [pkgs.zoom-us]
     ++ lib.optionals (on "java") [pkgs.temurin-bin]
     ++ lib.optionals (on "julia") [pkgs.julia-bin]

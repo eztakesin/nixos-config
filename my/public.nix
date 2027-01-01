@@ -3,13 +3,27 @@
 #
 # By default (`features.distributable = true`), this baseline is 100% clean for redistribution:
 #   - neutral hostname ("cobalt"), stock free Breeze cursor, stable latest kernel (`linuxPackages_latest`),
-#   - zero non-redistributable proprietary packages (`allowUnfreePredicate` permits only redistributable
-#     firmware/microcode), and zero Microsoft VS Marketplace extensions.
+#   - no package that may not be redistributed (`allowUnfreePredicate` admits only what nixpkgs marks
+#     unfree-redistributable, in practice firmware and microcode), and VSCodium with the extensions
+#     packaged in nixpkgs. Some of those are fetched from the Visual Studio Marketplace at build time.
 #
 # Operator-specific or personal values (real disk serials, identity, USBGuard device serials, sops recipients,
 # and optional `features.distributable = false` for personal proprietary tools) belong strictly in the
 # git-ignored `my/private.nix` (merged by `my/default.nix`; template: `my/example.private.nix`).
-{
+let
+  # What only the global edition has: dock entries and settings of its programs (./global.nix; absent
+  # from the Mainland tree).
+  global =
+    if builtins.pathExists ./global.nix
+    then import ./global.nix
+    else {
+      dock = {
+        browsers = [];
+        messengers = [];
+      };
+    };
+in
+  {
   user = {
     username = "operator";
     fullName = "Operator";
@@ -50,6 +64,10 @@
     url = "";
     publicKey = "";
   };
+  # false: no age key in clear on the machine (modules/nixos/secrets.nix). The login passwords are then files on
+  # the encrypted disk. First make those files, then switch (modules/nixos/users.nix). The installer still
+  # works with the key, so set this after the first login, in my/private.nix.
+  hostKey = true;
   # Personal sops age recipients (PUBLIC keys only) for ~/secrets/.sops.yaml (home/modules/sops.nix).
   # Keep separate from `.sops.yaml` so personal secrets are NEVER encrypted to the unattended host key.
   sops.personalRecipients = [];
@@ -62,18 +80,14 @@
   #   - distributable = true (default): enforces redistributable-only licences, stable kernel, stock cursor,
   #     no proprietary IDEs/CLIs, and OpenVSX/nixpkgs VSCodium extensions only.
   #   - interviewBrowser = false (default in distributable baseline): drops unfree Google Chrome.
-  #   - mainland = false (default): set true in `my/editions/dist-cn.nix` to omit Tor, VPN, proxy and Flatpak messengers.
-  #   - zoom, java, julia, foundry, azure, walletBrowser: opt-in per-feature switches.
+  #   - mainland = false (default): true in `my/editions/dist-cn.nix`, and forced on in a source tree
+  #     without `my/global.nix` (the Mainland tree), where the global-only modules do not exist either.
+  #   - zoom, java, julia, foundry, azure: opt-in per-feature switches.
   features = {
     distributable = true;
     interviewBrowser = false;
     mainland = false;
   };
-  # Extensions of the wallet's Chrome (features.walletBrowser, modules/nixos/wallet-browser.nix), by Chrome Web Store id.
-  walletBrowser.extensions = [
-    "acmacodkjbdgmoleebolmdjonilkdbch"
-    "bfnaelmomeimhlpmgjnjophhpkkoljpa"
-  ]; # Rabby Wallet (rabby.io) / Phantom Wallet
   # KDE Plasma personalisation (https://nixos.ssf.network/reference/personalisation/).
   desktop = {
     lookAndFeel = "Itchy";
@@ -122,18 +136,24 @@
     globalMenu = true;
     shakeCursor = false;
     appDesktops = [];
-    dock = [
-      "org.kde.dolphin.desktop"
-      "firefox.desktop"
-      "tor-browser.desktop"
-      "kitty.desktop"
-      "thunderbird.desktop"
-      "codium.desktop"
-      "org.signal.Signal.desktop"
-      "im.riot.Riot.desktop"
-      "org.telegram.desktop.desktop"
-      "org.kde.tokodon.desktop"
-      "systemsettings.desktop"
-    ];
+    dock =
+      [
+        "org.kde.dolphin.desktop"
+        "firefox.desktop"
+      ]
+      ++ global.dock.browsers
+      ++ [
+        "kitty.desktop"
+        "thunderbird.desktop"
+        "codium.desktop"
+      ]
+      ++ global.dock.messengers
+      ++ [
+        "fedistar.desktop" # the Fediverse client since 2026-11-13 (home/modules/packages.nix); Tokodon is gone
+        "systemsettings.desktop"
+      ];
+    # Dock entries that depend on a feature switch (home/modules/plasma.nix); only ./global.nix has any.
+    dockOptional = global.dock.optional or [];
   };
-}
+  }
+  // (global.settings or {})
